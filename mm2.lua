@@ -1,4 +1,4 @@
--- THIASES SCRIPT | MM2 Duels Aimlock v1.1
+-- THIASES SCRIPT | MM2 Duels Aimlock + Silent Aim v1.2
 -- Aimlock only for Murder Mystery 2 Duels. Camera locks to nearest enemy.
 -- Changeable keybind: click Change Keybind, press any key, that key toggles aimlock.
 -- Default key: Q. RightShift hides / shows UI.
@@ -30,6 +30,8 @@ S.RGB = true
 S.Smooth = true
 S.WallCheck = true
 S.IgnoreTeammates = true
+S.SilentAim = false
+S.SilentFOV = 120
 S.AimPart = "Head"
 local AimKey = Enum.KeyCode.Q
 local waitingForKey = false
@@ -75,6 +77,68 @@ local function getTarget()
     return best
 end
 
+-- SILENT AIM: when ON, your mouse Hit / Target is redirected to the closest
+-- enemy near your cursor, so you shoot them without shift-lock / without aiming.
+-- This hooks Mouse.Hit via hookmetamethod. If your executor does not support
+-- hookmetamethod, Silent Aim will not work - use Aimlock (Q) instead.
+local mouse = LocalPlayer:GetMouse()
+local silentHookOk = false
+local function getClosestToMouse()
+    local best = nil
+    local bestDist = S.SilentFOV
+    local myHrp = nil
+    local myChar = LocalPlayer.Character
+    if myChar ~= nil then myHrp = myChar:FindFirstChild("HumanoidRootPart") end
+    if myHrp == nil then return nil end
+    local mousePos = UserInputService:GetMouseLocation()
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer and p.Character ~= nil then
+            local isTeammate = false
+            if S.IgnoreTeammates and p.Team ~= nil and LocalPlayer.Team ~= nil and p.Team == LocalPlayer.Team then isTeammate = true end
+            if not isTeammate then
+                local part = p.Character:FindFirstChild(S.AimPart)
+                if part == nil then part = p.Character:FindFirstChild("HumanoidRootPart") end
+                local hum = p.Character:FindFirstChildOfClass("Humanoid")
+                if part ~= nil and hum ~= nil and hum.Health > 0 then
+                    local cam = workspace.CurrentCamera
+                    if cam ~= nil then
+                        local sp, onScreen = cam:WorldToViewportPoint(part.Position)
+                        if onScreen then
+                            local d = (Vector2.new(sp.X, sp.Y) - mousePos).Magnitude
+                            if d < bestDist then bestDist = d best = p end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return best
+end
+local function silentTargetPart()
+    if not S.SilentAim then return nil end
+    local target = getClosestToMouse()
+    if target == nil then return nil end
+    local part = target.Character:FindFirstChild(S.AimPart)
+    if part == nil then part = target.Character:FindFirstChild("HumanoidRootPart") end
+    return part
+end
+pcall(function()
+    if hookmetamethod ~= nil then
+        local oldIndex = nil
+        oldIndex = hookmetamethod(game, "__index", function(self, key)
+            if self == mouse and S.SilentAim and (key == "Hit" or key == "Target") then
+                local part = silentTargetPart()
+                if part ~= nil then
+                    if key == "Hit" then return part.CFrame end
+                    if key == "Target" then return part end
+                end
+            end
+            return oldIndex(self, key)
+        end)
+        silentHookOk = true
+    end
+end)
+
 RunService.RenderStepped:Connect(function()
     if not isMine() then return end
     if not S.Aimlock then currentTarget = nil return end
@@ -116,7 +180,7 @@ gui.DisplayOrder = 999
 gui.Parent = pg
 
 local main = Instance.new("Frame")
-main.Size = UDim2.new(0, 340, 0, 300)
+main.Size = UDim2.new(0, 340, 0, 340)
 main.Position = UDim2.new(0.5, -170, 0.5, -130)
 main.BackgroundColor3 = Color3.fromRGB(16, 16, 20)
 main.BorderSizePixel = 0
@@ -285,7 +349,20 @@ teamBtn.MouseButton1Click:Connect(function()
 end)
 teamBox.Text = "✓"
 
-local rgbBtn, rgbBox, rgbLbl = makeRow("RGB UI: ON", 252, function() end)
+local silentBtn, silentBox, silentLbl = makeRow("Silent Aim: OFF", 252, function() end)
+silentBtn.MouseButton1Click:Connect(function()
+    S.SilentAim = not S.SilentAim
+    if S.SilentAim then
+        silentLbl.Text = "Silent Aim: ON - shoot normally, no shift-lock"
+        silentBox.Text = "✓"
+        if not silentHookOk then silentLbl.Text = "Silent Aim: ON - hook not supported, use Aimlock" end
+    else
+        silentLbl.Text = "Silent Aim: OFF"
+        silentBox.Text = ""
+    end
+end)
+
+local rgbBtn, rgbBox, rgbLbl = makeRow("RGB UI: ON", 296, function() end)
 rgbBtn.MouseButton1Click:Connect(function()
     S.RGB = not S.RGB
     if S.RGB then rgbLbl.Text = "RGB UI: ON" rgbBox.Text = "✓" else rgbLbl.Text = "RGB UI: OFF" rgbBox.Text = "" end
@@ -294,7 +371,7 @@ rgbBox.Text = "✓"
 
 local note = Instance.new("TextLabel")
 note.Size = UDim2.new(1, -24, 0, 16)
-note.Position = UDim2.new(0, 12, 0, 284)
+note.Position = UDim2.new(0, 12, 0, 324)
 note.BackgroundTransparency = 1
 note.Text = "RightShift hides UI | Alt only"
 note.TextColor3 = Color3.fromRGB(150, 150, 165)
