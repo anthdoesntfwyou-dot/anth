@@ -1,7 +1,6 @@
--- DUSTY TRIP | ANTH Hub v1.3
--- Restyled like Jailbreak for Gooners: red header, pill tabs, red checkbox rows, red log.
--- Fixes from v1.1: teleport now reaches FAR players/food/car (was capped at 500 studs),
--- ESP now uses name tags + Highlight, scans parts too, not just Models.
+-- ANTH HUB | Dusty Trip v1.4
+-- Cleaner UI, RGB animated header + border, tween to ANY distance (no cap),
+-- finds weapons + fuel + parts + food + everything.
 -- PlayerGui only, Solara PC. Safe Mode ON by default. No full anti-cheat bypass. Alt only.
 
 local Players = game:GetService("Players")
@@ -29,11 +28,14 @@ pcall(function()
     if pg ~= nil then
         local o = pg:FindFirstChild("DustyANTH")
         if o ~= nil then o:Destroy() end
+        local o2 = pg:FindFirstChild("AnthHubDusty")
+        if o2 ~= nil then o2:Destroy() end
     end
 end)
 
 local S = {}
 S.SafeMode = true
+S.RGB = true
 S.Fly = false
 S.Speed = false
 S.Noclip = false
@@ -41,23 +43,20 @@ S.InfJump = false
 S.PlayerESP = false
 S.ItemESP = false
 S.FoodESP = false
+S.WeaponESP = false
 S.AutoEat = false
 local playerIndex = 0
 local logLines = {}
-
 local logBox = nil
 local function log(m)
-    print("[Dusty v1.3] " .. m)
+    print("[Anth Hub Dusty v1.4] " .. m)
     table.insert(logLines, 1, m)
     if #logLines > 4 then table.remove(logLines, 5) end
-    if logBox ~= nil then
-        logBox.Text = table.concat(logLines, "\n")
-    end
+    if logBox ~= nil then logBox.Text = table.concat(logLines, "\n") end
 end
 
--- TELEPORT FIX: v1.1 capped at 25 steps x 20 studs = 500 studs max.
--- Dusty Trip players / food / cars are often 1000+ studs away, so it never arrived.
--- Now 50-stud steps, up to 200 steps, 0.2s each. Still stepwise, still Safe Mode.
+-- TELEPORT: no distance cap at all. Stepwise 50 studs, 0.15s each.
+-- 1000m = 20 steps (~3s), 5000m = 100 steps (~15s). Logs progress.
 local function safeTeleport(pos)
     local hrp = getHRP()
     if hrp == nil then log("No character yet - respawn first") return end
@@ -67,12 +66,11 @@ local function safeTeleport(pos)
     if S.SafeMode then
         local steps = math.ceil(dist / 50)
         if steps < 1 then steps = 1 end
-        if steps > 200 then steps = 200 end
         for i = 1, steps do
             if not isMine() then return end
             local h2 = getHRP()
             if h2 == nil then return end
-            local tw = TweenService:Create(h2, TweenInfo.new(0.2, Enum.EasingStyle.Linear), {CFrame = CFrame.new(cur:Lerp(pos, i / steps))})
+            local tw = TweenService:Create(h2, TweenInfo.new(0.15, Enum.EasingStyle.Linear), {CFrame = CFrame.new(cur:Lerp(pos, i / steps))})
             tw:Play()
             tw.Completed:Wait()
         end
@@ -80,45 +78,27 @@ local function safeTeleport(pos)
         hrp.CFrame = CFrame.new(pos + Vector3.new(0, 3, 0))
     end
     local hrp2 = getHRP()
-    if hrp2 ~= nil then
-        local left = math.floor((hrp2.CFrame.Position - pos).Magnitude)
-        log("Arrived, " .. tostring(left) .. "m off target")
-    end
+    if hrp2 ~= nil then log("Arrived, " .. tostring(math.floor((hrp2.CFrame.Position - pos).Magnitude)) .. "m off") end
 end
 
-local function goToNextPlayer()
-    local list = {}
-    for _, p in ipairs(Players:GetPlayers()) do
-        if p ~= LocalPlayer and p.Character ~= nil and p.Character:FindFirstChild("HumanoidRootPart") ~= nil then
-            table.insert(list, p)
-        end
-    end
-    if #list == 0 then log("No other players in server") return end
-    playerIndex = playerIndex + 1
-    if playerIndex > #list then playerIndex = 1 end
-    local p = list[playerIndex]
-    local h = p.Character:FindFirstChild("HumanoidRootPart")
-    log("Going to " .. p.Name .. " " .. tostring(playerIndex) .. "/" .. tostring(#list))
-    safeTeleport(h.Position)
-end
-
-local FOOD = {"burger", "pizza", "sandwich", "apple", "banana", "bread", "donut", "cake", "chicken", "soda", "cola", "food", "snack", "meat", "soup"}
-local function isFoodName(n)
+local FOOD = {"burger", "pizza", "sandwich", "apple", "banana", "bread", "donut", "cake", "chicken", "soda", "cola", "food", "snack", "meat", "soup", "water", "milk", "juice", "steak", "taco"}
+local WEAPONS = {"gun", "rifle", "pistol", "shotgun", "smg", "ak", "revolver", "uzi", "sniper", "sword", "katana", "axe", "machete", "knife", "bat", "dynamite", "grenade", "molotov", "crossbow", "bow", "spear", "hammer"}
+local FUEL = {"gas", "fuel", "diesel", "oil", "jerry", "petrol", "canister"}
+local PARTS = {"engine", "wheel", "tire", "radiator", "battery", "door", "seat", "steering", "hood", "bumper"}
+local function hasWord(n, list)
     local l = string.lower(n)
-    for _, w in ipairs(FOOD) do
+    for _, w in ipairs(list) do
         if string.find(l, w, 1, true) then return true end
     end
     return false
 end
+local function isFoodName(n) return hasWord(n, FOOD) end
+local function isWeaponName(n) return hasWord(n, WEAPONS) end
 local function isUsefulName(n)
-    local l = string.lower(n)
     if isFoodName(n) then return true end
-    if string.find(l, "gas", 1, true) then return true end
-    if string.find(l, "fuel", 1, true) then return true end
-    if string.find(l, "dynamite", 1, true) then return true end
-    if string.find(l, "engine", 1, true) then return true end
-    if string.find(l, "wheel", 1, true) then return true end
-    if string.find(l, "gun", 1, true) then return true end
+    if isWeaponName(n) then return true end
+    if hasWord(n, FUEL) then return true end
+    if hasWord(n, PARTS) then return true end
     return false
 end
 local function itemRoot(m)
@@ -134,6 +114,70 @@ local function itemRoot(m)
         if h ~= nil then return h end
     end
     return nil
+end
+
+local function goToNextPlayer()
+    local list = {}
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer and p.Character ~= nil and p.Character:FindFirstChild("HumanoidRootPart") ~= nil then table.insert(list, p) end
+    end
+    if #list == 0 then log("No other players in server") return end
+    playerIndex = playerIndex + 1
+    if playerIndex > #list then playerIndex = 1 end
+    local p = list[playerIndex]
+    log("Going to " .. p.Name .. " " .. tostring(playerIndex) .. "/" .. tostring(#list))
+    safeTeleport(p.Character:FindFirstChild("HumanoidRootPart").Position)
+end
+
+local function goToNearest(check, label)
+    local hrp = getHRP()
+    if hrp == nil then return end
+    local best = nil
+    local bestDist = 100000000
+    local bestPos = nil
+    for _, d in ipairs(workspace:GetDescendants()) do
+        if (d:IsA("Model") or d:IsA("Tool") or d:IsA("BasePart")) and check(d.Name) then
+            local root = itemRoot(d)
+            if root ~= nil then
+                local dist = (root.Position - hrp.Position).Magnitude
+                if dist < bestDist then bestDist = dist best = d bestPos = root.Position end
+            end
+        end
+    end
+    if best ~= nil then log(label .. ": " .. best.Name .. " " .. tostring(math.floor(bestDist)) .. "m") safeTeleport(bestPos) else log("No " .. label .. " found - drive to a building first") end
+end
+local function goToNearestFood() goToNearest(isFoodName, "Food") end
+local function goToNearestWeapon() goToNearest(isWeaponName, "Weapon") end
+local function goToNearestFuel() goToNearest(function(n) return hasWord(n, FUEL) end, "Fuel") end
+local function goToNearestItem() goToNearest(isUsefulName, "Item") end
+
+local function goToCar()
+    local hrp = getHRP()
+    if hrp == nil then return end
+    local best = nil
+    local bestDist = 100000000
+    for _, d in ipairs(workspace:GetDescendants()) do
+        if d:IsA("VehicleSeat") then
+            local dist = (d.Position - hrp.Position).Magnitude
+            if dist < bestDist then bestDist = dist best = d end
+        end
+    end
+    if best ~= nil then log("Car " .. tostring(math.floor(bestDist)) .. "m") safeTeleport(best.Position) else log("No car found") end
+end
+
+local function tryEat()
+    local hum = getHum()
+    if hum == nil then return end
+    for _, tool in ipairs(LocalPlayer.Backpack:GetChildren()) do
+        if tool:IsA("Tool") and isFoodName(tool.Name) then
+            hum:EquipTool(tool)
+            task.wait(0.2)
+            tool:Activate()
+            log("Ate " .. tool.Name)
+            return
+        end
+    end
+    log("No food in backpack - go to nearest food first")
 end
 
 local function clearESP()
@@ -156,7 +200,7 @@ local function clearESP()
     log("ESP cleared")
 end
 
-local function addTag(parent, root, text, color)
+local function addTag(parent, text, color)
     if parent:FindFirstChild("DustyTag") ~= nil then return end
     local bb = Instance.new("BillboardGui")
     bb.Name = "DustyTag"
@@ -190,31 +234,32 @@ local function updateESP()
                     hl.FillColor = Color3.fromRGB(255, 60, 60)
                     hl.FillTransparency = 0.6
                     hl.Parent = p.Character
-                    addTag(p.Character, h, p.Name, Color3.fromRGB(255, 80, 80))
+                    addTag(p.Character, p.Name, Color3.fromRGB(255, 80, 80))
                     count = count + 1
                 end
             end
         end
     end
-    if S.FoodESP or S.ItemESP then
+    if S.FoodESP or S.ItemESP or S.WeaponESP then
         for _, d in ipairs(workspace:GetDescendants()) do
-            if count > 80 then break end
+            if count > 100 then break end
             if d:IsA("Model") or d:IsA("Tool") or d:IsA("BasePart") then
                 local want = false
-                local food = isFoodName(d.Name)
-                if S.FoodESP and food then want = true end
+                local col = Color3.fromRGB(255, 170, 0)
+                if S.WeaponESP and isWeaponName(d.Name) then want = true col = Color3.fromRGB(180, 80, 255) end
+                if S.FoodESP and isFoodName(d.Name) then want = true col = Color3.fromRGB(60, 255, 90) end
                 if S.ItemESP and isUsefulName(d.Name) then want = true end
                 if want then
                     local root = itemRoot(d)
-                    if root ~= nil and (root.Position - hrp.Position).Magnitude < 800 then
+                    if root ~= nil and (root.Position - hrp.Position).Magnitude < 1000 then
                         if d:IsA("Model") or d:IsA("Tool") then
                             local hl = Instance.new("Highlight")
                             hl.Name = "DustyESP"
-                            if food then hl.FillColor = Color3.fromRGB(60, 255, 90) else hl.FillColor = Color3.fromRGB(255, 170, 0) end
+                            hl.FillColor = col
                             hl.FillTransparency = 0.6
                             hl.Parent = d
                         end
-                        addTag(d, root, d.Name, Color3.fromRGB(255, 255, 255))
+                        addTag(d, d.Name, Color3.fromRGB(255, 255, 255))
                         count = count + 1
                     end
                 end
@@ -222,53 +267,6 @@ local function updateESP()
         end
     end
     log("ESP: " .. tostring(count) .. " things tagged")
-end
-
-local function goToNearestFood()
-    local hrp = getHRP()
-    if hrp == nil then return end
-    local best = nil
-    local bestDist = 100000
-    local bestPos = nil
-    for _, d in ipairs(workspace:GetDescendants()) do
-        if (d:IsA("Model") or d:IsA("Tool") or d:IsA("BasePart")) and isFoodName(d.Name) then
-            local root = itemRoot(d)
-            if root ~= nil then
-                local dist = (root.Position - hrp.Position).Magnitude
-                if dist < bestDist then bestDist = dist best = d bestPos = root.Position end
-            end
-        end
-    end
-    if best ~= nil then log("Food: " .. best.Name .. " " .. tostring(math.floor(bestDist)) .. "m") safeTeleport(bestPos) else log("No food found - drive to a building first") end
-end
-
-local function goToCar()
-    local hrp = getHRP()
-    if hrp == nil then return end
-    local best = nil
-    local bestDist = 100000
-    for _, d in ipairs(workspace:GetDescendants()) do
-        if d:IsA("VehicleSeat") then
-            local dist = (d.Position - hrp.Position).Magnitude
-            if dist < bestDist then bestDist = dist best = d end
-        end
-    end
-    if best ~= nil then log("Car " .. tostring(math.floor(bestDist)) .. "m") safeTeleport(best.Position) else log("No car found") end
-end
-
-local function tryEat()
-    local hum = getHum()
-    if hum == nil then return end
-    for _, tool in ipairs(LocalPlayer.Backpack:GetChildren()) do
-        if tool:IsA("Tool") and isFoodName(tool.Name) then
-            hum:EquipTool(tool)
-            task.wait(0.2)
-            tool:Activate()
-            log("Ate " .. tool.Name)
-            return
-        end
-    end
-    log("No food in backpack - go to nearest food first")
 end
 
 task.spawn(function()
@@ -304,7 +302,7 @@ task.spawn(function()
     while isMine() do
         task.wait(3)
         if S.AutoEat then pcall(tryEat) end
-        if S.PlayerESP or S.ItemESP or S.FoodESP then pcall(updateESP) end
+        if S.PlayerESP or S.ItemESP or S.FoodESP or S.WeaponESP then pcall(updateESP) end
     end
 end)
 
@@ -315,21 +313,20 @@ UserInputService.JumpRequest:Connect(function()
     end
 end)
 
--- UI like Jailbreak: red header, pill tabs, red checkbox rows, red log
-print("[Dusty v1.3] starting")
+-- UI - ANTH HUB, cleaner, RGB header + border
+print("[Anth Hub Dusty v1.4] starting")
 local pg = LocalPlayer:WaitForChild("PlayerGui")
 local gui = Instance.new("ScreenGui")
-gui.Name = "DustyANTH"
+gui.Name = "AnthHubDusty"
 gui.ResetOnSpawn = false
 gui.DisplayOrder = 999
 gui.Parent = pg
-print("[Dusty v1.3] gui parented")
 
 local toast = Instance.new("TextLabel")
 toast.Size = UDim2.new(0, 300, 0, 40)
 toast.Position = UDim2.new(0.5, -150, 0, 20)
 toast.BackgroundColor3 = Color3.fromRGB(185, 30, 35)
-toast.Text = "DUSTY v1.3 LOADED"
+toast.Text = "ANTH HUB LOADED"
 toast.TextColor3 = Color3.fromRGB(255, 255, 255)
 toast.TextSize = 20
 toast.Font = Enum.Font.GothamBold
@@ -337,23 +334,33 @@ toast.Parent = gui
 task.spawn(function() task.wait(4) if toast ~= nil then toast:Destroy() end end)
 
 local main = Instance.new("Frame")
-main.Size = UDim2.new(0, 520, 0, 480)
-main.Position = UDim2.new(0.5, -260, 0.5, -240)
-main.BackgroundColor3 = Color3.fromRGB(18, 18, 18)
+main.Size = UDim2.new(0, 480, 0, 440)
+main.Position = UDim2.new(0.5, -240, 0.5, -220)
+main.BackgroundColor3 = Color3.fromRGB(16, 16, 20)
 main.BorderSizePixel = 0
 main.Parent = gui
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 12)
+corner.Parent = main
+local stroke = Instance.new("UIStroke")
+stroke.Thickness = 2
+stroke.Color = Color3.fromRGB(185, 30, 35)
+stroke.Parent = main
 
 local header = Instance.new("Frame")
-header.Size = UDim2.new(1, 0, 0, 42)
+header.Size = UDim2.new(1, 0, 0, 44)
 header.BackgroundColor3 = Color3.fromRGB(185, 30, 35)
 header.BorderSizePixel = 0
 header.Parent = main
+local hCorner = Instance.new("UICorner")
+hCorner.CornerRadius = UDim.new(0, 12)
+hCorner.Parent = header
 
 local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -40, 1, 0)
-title.Position = UDim2.new(0, 12, 0, 0)
+title.Position = UDim2.new(0, 14, 0, 0)
 title.BackgroundTransparency = 1
-title.Text = "Dusty Trip | Public Version"
+title.Text = "ANTH HUB  |  Dusty Trip"
 title.TextColor3 = Color3.fromRGB(255, 255, 255)
 title.TextSize = 19
 title.Font = Enum.Font.GothamBold
@@ -362,7 +369,7 @@ title.Parent = header
 
 local closeBtn = Instance.new("TextButton")
 closeBtn.Size = UDim2.new(0, 30, 0, 30)
-closeBtn.Position = UDim2.new(1, -36, 0, 6)
+closeBtn.Position = UDim2.new(1, -37, 0, 7)
 closeBtn.BackgroundColor3 = Color3.fromRGB(120, 15, 20)
 closeBtn.Text = "X"
 closeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -374,7 +381,7 @@ local logo = Instance.new("TextButton")
 logo.Size = UDim2.new(0, 70, 0, 40)
 logo.Position = UDim2.new(0, 10, 0.5, -20)
 logo.BackgroundColor3 = Color3.fromRGB(185, 30, 35)
-logo.Text = "DUSTY"
+logo.Text = "ANTH"
 logo.TextColor3 = Color3.fromRGB(255, 255, 255)
 logo.TextSize = 16
 logo.Font = Enum.Font.GothamBold
@@ -383,29 +390,51 @@ logo.Parent = gui
 closeBtn.MouseButton1Click:Connect(function() main.Visible = false logo.Visible = true end)
 logo.MouseButton1Click:Connect(function() main.Visible = true logo.Visible = false end)
 
+-- RGB VFX: header + border cycle rainbow
+task.spawn(function()
+    local hue = 0
+    while isMine() do
+        task.wait(0.08)
+        if S.RGB then
+            hue = hue + 0.01
+            if hue > 1 then hue = 0 end
+            local c = Color3.fromHSV(hue, 0.85, 1)
+            header.BackgroundColor3 = c
+            stroke.Color = c
+            logo.BackgroundColor3 = c
+        else
+            header.BackgroundColor3 = Color3.fromRGB(185, 30, 35)
+            stroke.Color = Color3.fromRGB(185, 30, 35)
+        end
+    end
+end)
+
 local tabNames = {"Main", "Teleports", "ESP", "Move"}
 local tabFrames = {}
 local tabBtns = {}
 local function showTab(name)
     for n, f in pairs(tabFrames) do f.Visible = (n == name) end
     for n, b in pairs(tabBtns) do
-        if n == name then b.BackgroundColor3 = Color3.fromRGB(185, 30, 35) else b.BackgroundColor3 = Color3.fromRGB(60, 60, 60) end
+        if n == name then b.BackgroundColor3 = Color3.fromRGB(185, 30, 35) else b.BackgroundColor3 = Color3.fromRGB(45, 45, 55) end
     end
 end
 for i, name in ipairs(tabNames) do
     local b = Instance.new("TextButton")
-    b.Size = UDim2.new(0, 118, 0, 32)
-    b.Position = UDim2.new(0, 10 + (i - 1) * 126, 0, 52)
-    b.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+    b.Size = UDim2.new(0, 108, 0, 30)
+    b.Position = UDim2.new(0, 12 + (i - 1) * 116, 0, 54)
+    b.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
     b.Text = name
     b.TextColor3 = Color3.fromRGB(255, 255, 255)
-    b.TextSize = 16
+    b.TextSize = 15
     b.Font = Enum.Font.GothamBold
     b.Parent = main
+    local bc = Instance.new("UICorner")
+    bc.CornerRadius = UDim.new(0, 8)
+    bc.Parent = b
     tabBtns[name] = b
     local f = Instance.new("Frame")
-    f.Size = UDim2.new(1, -20, 0, 280)
-    f.Position = UDim2.new(0, 10, 0, 92)
+    f.Size = UDim2.new(1, -24, 0, 260)
+    f.Position = UDim2.new(0, 12, 0, 92)
     f.BackgroundTransparency = 1
     f.Visible = false
     f.Parent = main
@@ -415,24 +444,30 @@ end
 
 local function makeRow(parent, text, y, cb)
     local b = Instance.new("TextButton")
-    b.Size = UDim2.new(1, 0, 0, 38)
+    b.Size = UDim2.new(1, 0, 0, 36)
     b.Position = UDim2.new(0, 0, 0, y)
-    b.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+    b.BackgroundColor3 = Color3.fromRGB(38, 38, 48)
     b.Text = ""
     b.Parent = parent
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, 8)
+    c.Parent = b
     local box = Instance.new("TextLabel")
-    box.Size = UDim2.new(0, 24, 0, 24)
+    box.Size = UDim2.new(0, 22, 0, 22)
     box.Position = UDim2.new(0, 10, 0, 7)
     box.BackgroundColor3 = Color3.fromRGB(185, 30, 35)
     box.Text = ""
     box.Parent = b
+    local bc2 = Instance.new("UICorner")
+    bc2.CornerRadius = UDim.new(0, 6)
+    bc2.Parent = box
     local lbl = Instance.new("TextLabel")
     lbl.Size = UDim2.new(1, -50, 1, 0)
-    lbl.Position = UDim2.new(0, 44, 0, 0)
+    lbl.Position = UDim2.new(0, 42, 0, 0)
     lbl.BackgroundTransparency = 1
     lbl.Text = text
     lbl.TextColor3 = Color3.fromRGB(255, 255, 255)
-    lbl.TextSize = 16
+    lbl.TextSize = 15
     lbl.Font = Enum.Font.Gotham
     lbl.TextXAlignment = Enum.TextXAlignment.Left
     lbl.Parent = b
@@ -457,61 +492,64 @@ end
 
 local function makeSection(parent, text, y)
     local l = Instance.new("TextLabel")
-    l.Size = UDim2.new(1, 0, 0, 20)
+    l.Size = UDim2.new(1, 0, 0, 18)
     l.Position = UDim2.new(0, 0, 0, y)
     l.BackgroundTransparency = 1
-    l.Text = "--- " .. text .. " ---"
-    l.TextColor3 = Color3.fromRGB(170, 170, 170)
-    l.TextSize = 14
-    l.Font = Enum.Font.Gotham
+    l.Text = text
+    l.TextColor3 = Color3.fromRGB(150, 150, 165)
+    l.TextSize = 12
+    l.Font = Enum.Font.GothamBold
+    l.TextXAlignment = Enum.TextXAlignment.Left
     l.Parent = parent
 end
 
--- Main tab
-makeSection(tabFrames["Main"], "Go To", 0)
-makeRow(tabFrames["Main"], "Go To Next Player", 25, goToNextPlayer)
-makeRow(tabFrames["Main"], "Go To Nearest Food", 68, goToNearestFood)
-makeRow(tabFrames["Main"], "Go To Car", 111, goToCar)
-makeSection(tabFrames["Main"], "Eat", 160)
-makeRow(tabFrames["Main"], "Eat Food Now", 185, tryEat)
-makeToggle(tabFrames["Main"], "Auto Eat", 228, "AutoEat", nil)
+makeSection(tabFrames["Main"], "GO TO", 0)
+makeRow(tabFrames["Main"], "Go To Next Player", 20, goToNextPlayer)
+makeRow(tabFrames["Main"], "Go To Nearest Food", 62, goToNearestFood)
+makeRow(tabFrames["Main"], "Go To Car", 104, goToCar)
+makeSection(tabFrames["Main"], "EAT", 150)
+makeRow(tabFrames["Main"], "Eat Food Now", 170, tryEat)
+makeToggle(tabFrames["Main"], "Auto Eat", 212, "AutoEat", nil)
 
--- Teleports tab
-makeSection(tabFrames["Teleports"], "Teleport", 0)
-makeRow(tabFrames["Teleports"], "Go To Next Player", 25, goToNextPlayer)
-makeRow(tabFrames["Teleports"], "Go To Nearest Food", 68, goToNearestFood)
-makeRow(tabFrames["Teleports"], "Go To Car", 111, goToCar)
-makeSection(tabFrames["Teleports"], "Safety", 160)
-makeToggle(tabFrames["Teleports"], "Safe Mode - stepwise teleports", 185, "SafeMode", nil)
-makeRow(tabFrames["Teleports"], "Check Anti-Cheat", 228, function() log("No full bypass - Safe Mode ON, stepwise teleports") log("Dusty Trip checks teleport distance server-side, alt only") end)
+makeSection(tabFrames["Teleports"], "TELEPORT - ANY DISTANCE", 0)
+makeRow(tabFrames["Teleports"], "Go To Next Player", 20, goToNextPlayer)
+makeRow(tabFrames["Teleports"], "Go To Nearest Food", 62, goToNearestFood)
+makeRow(tabFrames["Teleports"], "Go To Nearest Weapon", 104, goToNearestWeapon)
+makeRow(tabFrames["Teleports"], "Go To Nearest Fuel", 146, goToNearestFuel)
+makeRow(tabFrames["Teleports"], "Go To Nearest Item", 188, goToNearestItem)
+makeRow(tabFrames["Teleports"], "Go To Car", 230, goToCar)
 
--- ESP tab
 makeSection(tabFrames["ESP"], "ESP", 0)
-makeToggle(tabFrames["ESP"], "Food ESP - green", 25, "FoodESP", updateESP)
-makeToggle(tabFrames["ESP"], "Item ESP - fuel / guns / engine", 68, "ItemESP", updateESP)
-makeToggle(tabFrames["ESP"], "Player ESP - red", 111, "PlayerESP", updateESP)
-makeRow(tabFrames["ESP"], "Clear ESP", 160, clearESP)
+makeToggle(tabFrames["ESP"], "Food ESP - green", 20, "FoodESP", updateESP)
+makeToggle(tabFrames["ESP"], "Weapon ESP - purple", 62, "WeaponESP", updateESP)
+makeToggle(tabFrames["ESP"], "Item ESP - fuel / parts / all", 104, "ItemESP", updateESP)
+makeToggle(tabFrames["ESP"], "Player ESP - red", 146, "PlayerESP", updateESP)
+makeRow(tabFrames["ESP"], "Clear ESP", 188, clearESP)
 
--- Move tab
-makeSection(tabFrames["Move"], "Move", 0)
-makeToggle(tabFrames["Move"], "Fly - WASD + Space / Ctrl", 25, "Fly", nil)
-makeToggle(tabFrames["Move"], "Speed - 28", 68, "Speed", nil)
-makeToggle(tabFrames["Move"], "Noclip", 111, "Noclip", nil)
-makeToggle(tabFrames["Move"], "Inf Jump", 154, "InfJump", nil)
+makeSection(tabFrames["Move"], "MOVE", 0)
+makeToggle(tabFrames["Move"], "Fly - WASD + Space / Ctrl", 20, "Fly", nil)
+makeToggle(tabFrames["Move"], "Speed - 28", 62, "Speed", nil)
+makeToggle(tabFrames["Move"], "Noclip", 104, "Noclip", nil)
+makeToggle(tabFrames["Move"], "Inf Jump", 146, "InfJump", nil)
+makeToggle(tabFrames["Move"], "RGB UI - rainbow header + border", 188, "RGB", nil)
+makeToggle(tabFrames["Move"], "Safe Mode - stepwise teleports", 230, "SafeMode", nil)
 
 showTab("Main")
 
 logBox = Instance.new("TextLabel")
-logBox.Size = UDim2.new(1, -20, 0, 70)
-logBox.Position = UDim2.new(0, 10, 0, 380)
-logBox.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-logBox.Text = "Safe Mode ON. Use a small server, ALT only.\nDUSTY TRIP loaded."
+logBox.Size = UDim2.new(1, -24, 0, 60)
+logBox.Position = UDim2.new(0, 12, 0, 362)
+logBox.BackgroundColor3 = Color3.fromRGB(28, 28, 36)
+logBox.Text = "Safe Mode ON. Use a small server, ALT only.\nANTH HUB loaded."
 logBox.TextColor3 = Color3.fromRGB(255, 80, 80)
-logBox.TextSize = 14
+logBox.TextSize = 13
 logBox.Font = Enum.Font.Gotham
 logBox.TextXAlignment = Enum.TextXAlignment.Left
 logBox.TextYAlignment = Enum.TextYAlignment.Top
 logBox.Parent = main
+local lc = Instance.new("UICorner")
+lc.CornerRadius = UDim.new(0, 8)
+lc.Parent = logBox
 
 UserInputService.InputBegan:Connect(function(input, gpe)
     if gpe then return end
@@ -521,5 +559,5 @@ UserInputService.InputBegan:Connect(function(input, gpe)
     end
 end)
 
-log("DUSTY v1.3 LOADED - Safe Mode ON")
-print("[Dusty v1.3] UI built")
+log("ANTH HUB v1.4 LOADED - Safe Mode ON")
+print("[Anth Hub Dusty v1.4] UI built")
