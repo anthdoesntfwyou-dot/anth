@@ -1,4 +1,4 @@
--- THIASES SCRIPT | MM2 Duels Aimlock v1.0
+-- THIASES SCRIPT | MM2 Duels Aimlock v1.1
 -- Aimlock only for Murder Mystery 2 Duels. Camera locks to nearest enemy.
 -- Changeable keybind: click Change Keybind, press any key, that key toggles aimlock.
 -- Default key: Q. RightShift hides / shows UI.
@@ -29,6 +29,7 @@ S.Aimlock = false
 S.RGB = true
 S.Smooth = true
 S.WallCheck = true
+S.IgnoreTeammates = true
 S.AimPart = "Head"
 local AimKey = Enum.KeyCode.Q
 local waitingForKey = false
@@ -43,6 +44,11 @@ local function getTarget()
     if myHrp == nil then return nil end
     for _, p in ipairs(Players:GetPlayers()) do
         if p ~= LocalPlayer and p.Character ~= nil then
+            local isTeammate = false
+            if S.IgnoreTeammates then
+                if p.Team ~= nil and LocalPlayer.Team ~= nil and p.Team == LocalPlayer.Team then isTeammate = true end
+            end
+            if not isTeammate then
             local part = p.Character:FindFirstChild(S.AimPart)
             if part == nil then part = p.Character:FindFirstChild("HumanoidRootPart") end
             local hum = p.Character:FindFirstChildOfClass("Humanoid")
@@ -62,6 +68,7 @@ local function getTarget()
                         best = p
                     end
                 end
+            end
             end
         end
     end
@@ -109,7 +116,7 @@ gui.DisplayOrder = 999
 gui.Parent = pg
 
 local main = Instance.new("Frame")
-main.Size = UDim2.new(0, 340, 0, 260)
+main.Size = UDim2.new(0, 340, 0, 300)
 main.Position = UDim2.new(0.5, -170, 0.5, -130)
 main.BackgroundColor3 = Color3.fromRGB(16, 16, 20)
 main.BorderSizePixel = 0
@@ -271,7 +278,14 @@ partBtn.MouseButton1Click:Connect(function()
     partLbl.Text = "Aim Part: " .. S.AimPart
 end)
 
-local rgbBtn, rgbBox, rgbLbl = makeRow("RGB UI: ON", 208, function() end)
+local teamBtn, teamBox, teamLbl = makeRow("Ignore Teammates: ON", 208, function() end)
+teamBtn.MouseButton1Click:Connect(function()
+    S.IgnoreTeammates = not S.IgnoreTeammates
+    if S.IgnoreTeammates then teamLbl.Text = "Ignore Teammates: ON" teamBox.Text = "✓" else teamLbl.Text = "Ignore Teammates: OFF" teamBox.Text = "" end
+end)
+teamBox.Text = "✓"
+
+local rgbBtn, rgbBox, rgbLbl = makeRow("RGB UI: ON", 252, function() end)
 rgbBtn.MouseButton1Click:Connect(function()
     S.RGB = not S.RGB
     if S.RGB then rgbLbl.Text = "RGB UI: ON" rgbBox.Text = "✓" else rgbLbl.Text = "RGB UI: OFF" rgbBox.Text = "" end
@@ -280,7 +294,7 @@ rgbBox.Text = "✓"
 
 local note = Instance.new("TextLabel")
 note.Size = UDim2.new(1, -24, 0, 16)
-note.Position = UDim2.new(0, 12, 0, 244)
+note.Position = UDim2.new(0, 12, 0, 284)
 note.BackgroundTransparency = 1
 note.Text = "RightShift hides UI | Alt only"
 note.TextColor3 = Color3.fromRGB(150, 150, 165)
