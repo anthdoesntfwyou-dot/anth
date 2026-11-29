@@ -1,4 +1,4 @@
--- THIASES SCRIPT | MM2 Duels Aimlock + Silent Aim v1.2
+-- THIASES SCRIPT | MM2 Duels Aimlock + Silent Aim v1.3
 -- Aimlock only for Murder Mystery 2 Duels. Camera locks to nearest enemy.
 -- Changeable keybind: click Change Keybind, press any key, that key toggles aimlock.
 -- Default key: Q. RightShift hides / shows UI.
@@ -77,12 +77,12 @@ local function getTarget()
     return best
 end
 
--- SILENT AIM: when ON, your mouse Hit / Target is redirected to the closest
--- enemy near your cursor, so you shoot them without shift-lock / without aiming.
--- This hooks Mouse.Hit via hookmetamethod. If your executor does not support
--- hookmetamethod, Silent Aim will not work - use Aimlock (Q) instead.
+-- SILENT AIM v1.3: hookmetamethod is NOT supported in Solara, that is why
+-- v1.2 said "hook not supported". New method needs NO hook at all.
+-- When Silent Aim is ON and you click to shoot, the camera snaps to the
+-- closest enemy near your cursor for that shot, then snaps back.
+-- You do not need shift-lock, you do not need Q aimlock on.
 local mouse = LocalPlayer:GetMouse()
-local silentHookOk = false
 local function getClosestToMouse()
     local best = nil
     local bestDist = S.SilentFOV
@@ -114,29 +114,25 @@ local function getClosestToMouse()
     end
     return best
 end
-local function silentTargetPart()
-    if not S.SilentAim then return nil end
+UserInputService.InputBegan:Connect(function(input, gpe)
+    if gpe then return end
+    if input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
+    if not S.SilentAim then return end
+    if S.Aimlock then return end
     local target = getClosestToMouse()
-    if target == nil then return nil end
+    if target == nil then return end
     local part = target.Character:FindFirstChild(S.AimPart)
     if part == nil then part = target.Character:FindFirstChild("HumanoidRootPart") end
-    return part
-end
-pcall(function()
-    if hookmetamethod ~= nil then
-        local oldIndex = nil
-        oldIndex = hookmetamethod(game, "__index", function(self, key)
-            if self == mouse and S.SilentAim and (key == "Hit" or key == "Target") then
-                local part = silentTargetPart()
-                if part ~= nil then
-                    if key == "Hit" then return part.CFrame end
-                    if key == "Target" then return part end
-                end
-            end
-            return oldIndex(self, key)
-        end)
-        silentHookOk = true
-    end
+    if part == nil then return end
+    local cam = workspace.CurrentCamera
+    if cam == nil then return end
+    local old = cam.CFrame
+    cam.CFrame = CFrame.lookAt(cam.CFrame.Position, part.Position)
+    task.spawn(function()
+        task.wait(0.15)
+        local cam2 = workspace.CurrentCamera
+        if cam2 ~= nil then cam2.CFrame = old end
+    end)
 end)
 
 RunService.RenderStepped:Connect(function()
@@ -355,7 +351,7 @@ silentBtn.MouseButton1Click:Connect(function()
     if S.SilentAim then
         silentLbl.Text = "Silent Aim: ON - shoot normally, no shift-lock"
         silentBox.Text = "✓"
-        if not silentHookOk then silentLbl.Text = "Silent Aim: ON - hook not supported, use Aimlock" end
+        silentLbl.Text = "Silent Aim: ON - shoot normally, no shift-lock"
     else
         silentLbl.Text = "Silent Aim: OFF"
         silentBox.Text = ""
