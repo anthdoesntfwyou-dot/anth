@@ -1,7 +1,7 @@
--- MVSD | ANTH Hub v1.0
+-- MVSD | ANTH Hub v1.1 - PvP Only
 -- Murderers VS Sheriffs Duels by RED21 Games - Solara PC
 -- Aimlock + Silent Aim (click-snap, NO hook - Solara does not support hookmetamethod)
--- + ShiftLock, Hitbox Extender, ESP, Triggerbot, Fly / Speed / Noclip
+-- + ShiftLock, ESP only. PvP only in v1.1 - Fly/Speed/Hitbox/Triggerbot removed, they trigger BAC-5602
 -- Aimlock / ShiftLock / Silent Aim ONLY lock onto ENEMIES, never teammates.
 -- When a target dies, it auto-switches to the next alive enemy.
 -- Safe Mode ON by default. Alt only - MVSD already banned Anth's main for farming.
@@ -50,7 +50,7 @@ S.Fly = false
 S.Speed = false
 S.Noclip = false
 S.InfJump = false
-S.AimPart = "Head"
+S.AimPart = "HumanoidRootPart"
 S.SilentFOV = 120
 local AimKey = Enum.KeyCode.Q
 local waitingForKey = false
@@ -59,7 +59,7 @@ local logLines = {}
 local logBox = nil
 local targetLabel = nil
 local function log(m)
-    print("[MVSD v1.0] " .. m)
+    print("[MVSD v1.1] " .. m)
     table.insert(logLines, 1, m)
     if #logLines > 4 then table.remove(logLines, 5) end
     if logBox ~= nil then logBox.Text = table.concat(logLines, "\n") end
@@ -252,15 +252,9 @@ RunService.RenderStepped:Connect(function()
     if cam == nil then return end
     local look = CFrame.lookAt(cam.CFrame.Position, part.Position)
     if S.SafeMode then
-        cam.CFrame = cam.CFrame:Lerp(look, 0.35)
+        cam.CFrame = cam.CFrame:Lerp(look, 0.18)
     else
         cam.CFrame = look
-    end
-    if S.Triggerbot then
-        local tool = nil
-        local c = LocalPlayer.Character
-        if c ~= nil then tool = c:FindFirstChildOfClass("Tool") end
-        if tool ~= nil then pcall(function() tool:Activate() end) end
     end
 end)
 
@@ -302,7 +296,6 @@ task.spawn(function()
     while isMine() do
         task.wait(2)
         if S.PlayerESP then pcall(updateESP) else pcall(clearESP) end
-        if S.Hitbox then pcall(applyHitbox) end
     end
 end)
 task.spawn(function()
@@ -311,37 +304,14 @@ task.spawn(function()
         local hum = getHum()
         local hrp = getHRP()
         if hum ~= nil and hrp ~= nil then
-            if S.Speed then hum.WalkSpeed = 28 else hum.WalkSpeed = 16 end
-            if S.Noclip and LocalPlayer.Character ~= nil then
-                for _, part in ipairs(LocalPlayer.Character:GetDescendants()) do
-                    if part:IsA("BasePart") then part.CanCollide = false end
-                end
-            end
-            if S.Fly then
-                local dir = Vector3.new(0, 0, 0)
-                local cam = workspace.CurrentCamera
-                if cam ~= nil then
-                    if UserInputService:IsKeyDown(Enum.KeyCode.W) then dir = dir + cam.CFrame.LookVector end
-                    if UserInputService:IsKeyDown(Enum.KeyCode.S) then dir = dir - cam.CFrame.LookVector end
-                    if UserInputService:IsKeyDown(Enum.KeyCode.A) then dir = dir - cam.CFrame.RightVector end
-                    if UserInputService:IsKeyDown(Enum.KeyCode.D) then dir = dir + cam.CFrame.RightVector end
-                end
-                if UserInputService:IsKeyDown(Enum.KeyCode.Space) then dir = dir + Vector3.new(0, 1, 0) end
-                if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then dir = dir - Vector3.new(0, 1, 0) end
-                if dir.Magnitude > 0 then hrp.Velocity = dir.Unit * 30 else hrp.Velocity = Vector3.new(0, 0, 0) end
-            end
+            hum.WalkSpeed = 16
         end
     end
 end)
-UserInputService.JumpRequest:Connect(function()
-    if S.InfJump then
-        local hum = getHum()
-        if hum ~= nil then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
-    end
-end)
+-- Inf Jump removed in v1.1 - PvP only, no movement cheats
 
 -- UI - MVSD Hub, RGB, tabs, PlayerGui only
-print("[MVSD v1.0] starting")
+print("[MVSD v1.1] starting")
 local pg = LocalPlayer:WaitForChild("PlayerGui")
 local gui = Instance.new("ScreenGui")
 gui.Name = "AnthMVSD"
@@ -353,7 +323,7 @@ local toast = Instance.new("TextLabel")
 toast.Size = UDim2.new(0, 300, 0, 40)
 toast.Position = UDim2.new(0.5, -150, 0, 20)
 toast.BackgroundColor3 = Color3.fromRGB(185, 30, 35)
-toast.Text = "MVSD HUB LOADED"
+toast.Text = "MVSD HUB v1.1 LOADED"
 toast.TextColor3 = Color3.fromRGB(255, 255, 255)
 toast.TextSize = 20
 toast.Font = Enum.Font.GothamBold
@@ -387,7 +357,7 @@ local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -40, 1, 0)
 title.Position = UDim2.new(0, 14, 0, 0)
 title.BackgroundTransparency = 1
-title.Text = "MVSD HUB  |  Murders vs Sheriffs"
+title.Text = "MVSD HUB  |  PvP Only"
 title.TextColor3 = Color3.fromRGB(255, 255, 255)
 title.TextSize = 18
 title.Font = Enum.Font.GothamBold
@@ -446,7 +416,7 @@ targetLabel.Font = Enum.Font.GothamBold
 targetLabel.TextXAlignment = Enum.TextXAlignment.Left
 targetLabel.Parent = main
 
-local tabNames = {"Combat", "Aim", "ESP", "Move"}
+local tabNames = {"Combat", "Aim", "ESP"}
 local tabFrames = {}
 local tabBtns = {}
 local function showTab(name)
@@ -540,10 +510,11 @@ end
 
 -- Combat tab
 makeSection(tabFrames["Combat"], "COMBAT - ENEMIES ONLY", 0)
-makeToggle(tabFrames["Combat"], "Hitbox Extender - 5x head / body", 20, "Hitbox", function() if not S.Hitbox then restoreHitbox() end end)
-makeToggle(tabFrames["Combat"], "Triggerbot - auto fire on target", 62, "Triggerbot", nil)
+-- Hitbox + Triggerbot REMOVED in v1.1 - they are what BAC flags
+makeRow(tabFrames["Combat"], "PvP only - no Fly / Speed / Hitbox", 20, function() log("PvP only build") end)
 makeToggle(tabFrames["Combat"], "Safe Mode - smooth aim, capped speed", 104, "SafeMode", nil)
 makeRow(tabFrames["Combat"], "Check Anti-Cheat", 146, function() log("No full bypass - Safe Mode ON, alt only") log("MVSD banned a main before for farming, use alt") end)
+makeToggle(tabFrames["Combat"], "RGB UI - rainbow header + border", 188, "RGB", nil)
 
 -- Aim tab
 makeSection(tabFrames["Aim"], "AIM - ENEMIES ONLY, AUTO-SWITCH", 0)
@@ -561,7 +532,7 @@ makeToggle(tabFrames["Aim"], "Silent Aim - click-snap, no shift-lock", 104, "Sil
 makeToggle(tabFrames["Aim"], "ShiftLock - hold LeftShift to lock", 146, "ShiftLock", nil)
 local partBtn, partBox, partLbl = makeRow(tabFrames["Aim"], "Aim Part: Head", 188, function() end)
 partBtn.MouseButton1Click:Connect(function()
-    if S.AimPart == "Head" then S.AimPart = "HumanoidRootPart" else S.AimPart = "Head" end
+    if S.AimPart == "Head" then S.AimPart = "HumanoidRootPart" else S.AimPart = "HumanoidRootPart" end
     partLbl.Text = "Aim Part: " .. S.AimPart
 end)
 makeToggle(tabFrames["Aim"], "Ignore Teammates: ON", 230, "IgnoreTeammates", nil)
@@ -571,14 +542,6 @@ makeSection(tabFrames["ESP"], "ESP", 0)
 makeToggle(tabFrames["ESP"], "Player ESP - red, name / HP / dist", 20, "PlayerESP", updateESP)
 makeToggle(tabFrames["ESP"], "Wall Check - don't aim through walls", 62, "WallCheck", nil)
 makeRow(tabFrames["ESP"], "Clear ESP", 104, clearESP)
-
--- Move tab
-makeSection(tabFrames["Move"], "MOVE", 0)
-makeToggle(tabFrames["Move"], "Fly - WASD + Space / Ctrl", 20, "Fly", nil)
-makeToggle(tabFrames["Move"], "Speed - 28", 62, "Speed", nil)
-makeToggle(tabFrames["Move"], "Noclip", 104, "Noclip", nil)
-makeToggle(tabFrames["Move"], "Inf Jump", 146, "InfJump", nil)
-makeToggle(tabFrames["Move"], "RGB UI - rainbow header + border", 188, "RGB", nil)
 
 showTab("Combat")
 
@@ -606,4 +569,4 @@ UserInputService.InputBegan:Connect(function(input, gpe)
 end)
 
 log("MVSD HUB v1.0 LOADED - Safe Mode ON")
-print("[MVSD v1.0] UI built")
+print("[MVSD v1.1] UI built")
