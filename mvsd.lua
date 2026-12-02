@@ -1,8 +1,8 @@
--- MVSD | ANTH Hub v1.2 - PvP Only, No Hitbox Code
+-- MVSD | ANTH Hub v1.3 - Aimlock Only, No Hitbox Code
 -- Murderers VS Sheriffs Duels by RED21 Games - Solara PC
--- Aimlock + Silent Aim (click-snap, NO hook - Solara does not support hookmetamethod)
+-- Aimlock only - Silent Aim removed in v1.3, it did not work reliably
 -- PvP only in v1.2 - aim + ESP only
--- Aimlock / ShiftLock / Silent Aim ONLY lock onto ENEMIES, never teammates.
+-- Aimlock / ShiftLock ONLY lock onto ENEMIES, never teammates.
 -- When a target dies, it auto-switches to the next alive enemy.
 -- Safe Mode ON by default. Alt only - MVSD already banned Anth's main for farming.
 -- No full anti-cheat bypass exists.
@@ -39,13 +39,11 @@ local S = {}
 S.SafeMode = true
 S.RGB = true
 S.Aimlock = false
-S.SilentAim = false
 S.ShiftLock = false
 S.PlayerESP = false
 S.WallCheck = true
 S.IgnoreTeammates = true
 S.AimPart = "HumanoidRootPart"
-S.SilentFOV = 120
 local AimKey = Enum.KeyCode.Q
 local waitingForKey = false
 local currentTarget = nil
@@ -53,7 +51,7 @@ local logLines = {}
 local logBox = nil
 local targetLabel = nil
 local function log(m)
-    print("[MVSD v1.2] " .. m)
+    print("[MVSD v1.3] " .. m)
     table.insert(logLines, 1, m)
     if #logLines > 4 then table.remove(logLines, 5) end
     if logBox ~= nil then logBox.Text = table.concat(logLines, "\n") end
@@ -105,77 +103,6 @@ local function getTarget()
     return best
 end
 
-local function getClosestToMouse()
-    local best = nil
-    local bestDist = S.SilentFOV
-    local myHrp = getHRP()
-    if myHrp == nil then return nil end
-    local mousePos = UserInputService:GetMouseLocation()
-    local cam = workspace.CurrentCamera
-    if cam == nil then return nil end
-    for _, p in ipairs(Players:GetPlayers()) do
-        if isEnemy(p) then
-            local part = p.Character:FindFirstChild(S.AimPart)
-            if part == nil then part = p.Character:FindFirstChild("HumanoidRootPart") end
-            if part ~= nil then
-                local sp, onScreen = cam:WorldToViewportPoint(part.Position)
-                if onScreen then
-                    local d = (Vector2.new(sp.X, sp.Y) - mousePos).Magnitude
-                    if d < bestDist then bestDist = d best = p end
-                end
-            end
-        end
-    end
-    return best
-end
-
--- ESP
-local function clearESP()
-    for _, p in ipairs(Players:GetPlayers()) do
-        if p.Character ~= nil then
-            local hl = p.Character:FindFirstChild("MVSD_ESP")
-            if hl ~= nil then hl:Destroy() end
-            local bb = p.Character:FindFirstChild("MVSD_Tag")
-            if bb ~= nil then bb:Destroy() end
-        end
-    end
-end
-local function updateESP()
-    if not isMine() then return end
-    pcall(clearESP)
-    if not S.PlayerESP then return end
-    local myHrp = getHRP()
-    for _, p in ipairs(Players:GetPlayers()) do
-        if isEnemy(p) then
-            local hum = p.Character:FindFirstChildOfClass("Humanoid")
-            local hrp = p.Character:FindFirstChild("HumanoidRootPart")
-            if hum ~= nil and hrp ~= nil then
-                local hl = Instance.new("Highlight")
-                hl.Name = "MVSD_ESP"
-                hl.FillColor = Color3.fromRGB(255, 60, 60)
-                hl.FillTransparency = 0.6
-                hl.Parent = p.Character
-                local bb = Instance.new("BillboardGui")
-                bb.Name = "MVSD_Tag"
-                bb.Size = UDim2.new(0, 140, 0, 20)
-                bb.StudsOffset = Vector3.new(0, 3, 0)
-                bb.AlwaysOnTop = true
-                bb.Parent = p.Character
-                local d = 0
-                if myHrp ~= nil then d = math.floor((hrp.Position - myHrp.Position).Magnitude) end
-                local tl = Instance.new("TextLabel")
-                tl.Size = UDim2.new(1, 0, 1, 0)
-                tl.BackgroundTransparency = 1
-                tl.Text = p.Name .. " " .. tostring(math.floor(hum.Health)) .. "hp " .. tostring(d) .. "m"
-                tl.TextColor3 = Color3.fromRGB(255, 80, 80)
-                tl.TextScaled = true
-                tl.Font = Enum.Font.GothamBold
-                tl.Parent = bb
-            end
-        end
-    end
-end
-
 -- Main aim loop: aimlock + shiftlock, auto-switch on death
 RunService.RenderStepped:Connect(function()
     if not isMine() then return end
@@ -214,7 +141,7 @@ RunService.RenderStepped:Connect(function()
     end
 end)
 
--- Silent Aim click-snap: NO hook, Solara-safe. On click, snap to enemy near cursor, shoot, snap back.
+-- Input: aimlock key / keybind changer
 UserInputService.InputBegan:Connect(function(input, gpe)
     if gpe then return end
     if waitingForKey then
@@ -228,23 +155,6 @@ UserInputService.InputBegan:Connect(function(input, gpe)
         log("Aimlock " .. tostring(S.Aimlock))
         return
     end
-    if input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
-    if not S.SilentAim then return end
-    if S.Aimlock then return end
-    local target = getClosestToMouse()
-    if target == nil then return end
-    local part = target.Character:FindFirstChild(S.AimPart)
-    if part == nil then part = target.Character:FindFirstChild("HumanoidRootPart") end
-    if part == nil then return end
-    local cam = workspace.CurrentCamera
-    if cam == nil then return end
-    local old = cam.CFrame
-    cam.CFrame = CFrame.lookAt(cam.CFrame.Position, part.Position)
-    task.spawn(function()
-        task.wait(0.15)
-        local cam2 = workspace.CurrentCamera
-        if cam2 ~= nil then cam2.CFrame = old end
-    end)
 end)
 
 -- Loops: ESP only, every 2s
@@ -257,7 +167,7 @@ end)
 -- Inf Jump removed in v1.1 - PvP only, no movement cheats
 
 -- UI - MVSD Hub, RGB, tabs, PlayerGui only
-print("[MVSD v1.2] starting")
+print("[MVSD v1.3] starting")
 local pg = LocalPlayer:WaitForChild("PlayerGui")
 local gui = Instance.new("ScreenGui")
 gui.Name = "AnthMVSD"
@@ -269,7 +179,7 @@ local toast = Instance.new("TextLabel")
 toast.Size = UDim2.new(0, 300, 0, 40)
 toast.Position = UDim2.new(0.5, -150, 0, 20)
 toast.BackgroundColor3 = Color3.fromRGB(185, 30, 35)
-toast.Text = "MVSD HUB v1.2 LOADED"
+toast.Text = "MVSD HUB v1.3 LOADED"
 toast.TextColor3 = Color3.fromRGB(255, 255, 255)
 toast.TextSize = 20
 toast.Font = Enum.Font.GothamBold
@@ -473,9 +383,8 @@ task.spawn(function()
         if S.Aimlock then aimLbl.Text = "Aimlock: ON" else aimLbl.Text = "Aimlock: OFF" end
     end
 end)
-makeToggle(tabFrames["Aim"], "Silent Aim - click-snap, no shift-lock", 104, "SilentAim", nil)
 makeToggle(tabFrames["Aim"], "ShiftLock - hold LeftShift to lock", 146, "ShiftLock", nil)
-local partBtn, partBox, partLbl = makeRow(tabFrames["Aim"], "Aim Part: Head", 188, function() end)
+local partBtn, partBox, partLbl = makeRow(tabFrames["Aim"], "Aim Part: HumanoidRootPart", 104, function() end)
 partBtn.MouseButton1Click:Connect(function()
     if S.AimPart == "Head" then S.AimPart = "HumanoidRootPart" else S.AimPart = "HumanoidRootPart" end
     partLbl.Text = "Aim Part: " .. S.AimPart
@@ -514,4 +423,4 @@ UserInputService.InputBegan:Connect(function(input, gpe)
 end)
 
 log("MVSD HUB v1.0 LOADED - Safe Mode ON")
-print("[MVSD v1.2] UI built")
+print("[MVSD v1.3] UI built")
