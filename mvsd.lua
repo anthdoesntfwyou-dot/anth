@@ -1,7 +1,7 @@
--- MVSD | ANTH Hub v1.1 - PvP Only
+-- MVSD | ANTH Hub v1.2 - PvP Only, No Hitbox Code
 -- Murderers VS Sheriffs Duels by RED21 Games - Solara PC
 -- Aimlock + Silent Aim (click-snap, NO hook - Solara does not support hookmetamethod)
--- + ShiftLock, ESP only. PvP only in v1.1 - Fly/Speed/Hitbox/Triggerbot removed, they trigger BAC-5602
+-- PvP only in v1.2 - aim + ESP only
 -- Aimlock / ShiftLock / Silent Aim ONLY lock onto ENEMIES, never teammates.
 -- When a target dies, it auto-switches to the next alive enemy.
 -- Safe Mode ON by default. Alt only - MVSD already banned Anth's main for farming.
@@ -41,15 +41,9 @@ S.RGB = true
 S.Aimlock = false
 S.SilentAim = false
 S.ShiftLock = false
-S.Triggerbot = false
-S.Hitbox = false
 S.PlayerESP = false
 S.WallCheck = true
 S.IgnoreTeammates = true
-S.Fly = false
-S.Speed = false
-S.Noclip = false
-S.InfJump = false
 S.AimPart = "HumanoidRootPart"
 S.SilentFOV = 120
 local AimKey = Enum.KeyCode.Q
@@ -59,7 +53,7 @@ local logLines = {}
 local logBox = nil
 local targetLabel = nil
 local function log(m)
-    print("[MVSD v1.1] " .. m)
+    print("[MVSD v1.2] " .. m)
     table.insert(logLines, 1, m)
     if #logLines > 4 then table.remove(logLines, 5) end
     if logBox ~= nil then logBox.Text = table.concat(logLines, "\n") end
@@ -133,44 +127,6 @@ local function getClosestToMouse()
         end
     end
     return best
-end
-
--- Hitbox Extender: expand enemy Head + HRP, store originals, restore on off
-local hitboxOriginals = {}
-local function applyHitbox()
-    if not S.Hitbox then return end
-    for _, p in ipairs(Players:GetPlayers()) do
-        if isEnemy(p) then
-            for _, name in ipairs({"Head", "HumanoidRootPart"}) do
-                local part = p.Character:FindFirstChild(name)
-                if part ~= nil and part:IsA("BasePart") then
-                    local key = p.Name .. "_" .. name
-                    if hitboxOriginals[key] == nil then hitboxOriginals[key] = part.Size end
-                    part.Size = Vector3.new(5, 5, 5)
-                    part.Transparency = 0.6
-                    part.CanCollide = false
-                end
-            end
-        end
-    end
-end
-local function restoreHitbox()
-    for _, p in ipairs(Players:GetPlayers()) do
-        if p.Character ~= nil then
-            for _, name in ipairs({"Head", "HumanoidRootPart"}) do
-                local part = p.Character:FindFirstChild(name)
-                if part ~= nil and part:IsA("BasePart") then
-                    local key = p.Name .. "_" .. name
-                    local orig = hitboxOriginals[key]
-                    if orig ~= nil then
-                        part.Size = orig
-                        part.Transparency = 0
-                    end
-                end
-            end
-        end
-    end
-    hitboxOriginals = {}
 end
 
 -- ESP
@@ -291,27 +247,17 @@ UserInputService.InputBegan:Connect(function(input, gpe)
     end)
 end)
 
--- Loops: ESP / Hitbox / Fly / Speed / Noclip / Anti-AFK
+-- Loops: ESP only, every 2s
 task.spawn(function()
     while isMine() do
         task.wait(2)
         if S.PlayerESP then pcall(updateESP) else pcall(clearESP) end
     end
 end)
-task.spawn(function()
-    while isMine() do
-        task.wait(0.1)
-        local hum = getHum()
-        local hrp = getHRP()
-        if hum ~= nil and hrp ~= nil then
-            hum.WalkSpeed = 16
-        end
-    end
-end)
 -- Inf Jump removed in v1.1 - PvP only, no movement cheats
 
 -- UI - MVSD Hub, RGB, tabs, PlayerGui only
-print("[MVSD v1.1] starting")
+print("[MVSD v1.2] starting")
 local pg = LocalPlayer:WaitForChild("PlayerGui")
 local gui = Instance.new("ScreenGui")
 gui.Name = "AnthMVSD"
@@ -323,7 +269,7 @@ local toast = Instance.new("TextLabel")
 toast.Size = UDim2.new(0, 300, 0, 40)
 toast.Position = UDim2.new(0.5, -150, 0, 20)
 toast.BackgroundColor3 = Color3.fromRGB(185, 30, 35)
-toast.Text = "MVSD HUB v1.1 LOADED"
+toast.Text = "MVSD HUB v1.2 LOADED"
 toast.TextColor3 = Color3.fromRGB(255, 255, 255)
 toast.TextSize = 20
 toast.Font = Enum.Font.GothamBold
@@ -510,8 +456,7 @@ end
 
 -- Combat tab
 makeSection(tabFrames["Combat"], "COMBAT - ENEMIES ONLY", 0)
--- Hitbox + Triggerbot REMOVED in v1.1 - they are what BAC flags
-makeRow(tabFrames["Combat"], "PvP only - no Fly / Speed / Hitbox", 20, function() log("PvP only build") end)
+makeRow(tabFrames["Combat"], "PvP only - aim + ESP", 20, function() log("PvP only build") end)
 makeToggle(tabFrames["Combat"], "Safe Mode - smooth aim, capped speed", 104, "SafeMode", nil)
 makeRow(tabFrames["Combat"], "Check Anti-Cheat", 146, function() log("No full bypass - Safe Mode ON, alt only") log("MVSD banned a main before for farming, use alt") end)
 makeToggle(tabFrames["Combat"], "RGB UI - rainbow header + border", 188, "RGB", nil)
@@ -569,4 +514,4 @@ UserInputService.InputBegan:Connect(function(input, gpe)
 end)
 
 log("MVSD HUB v1.0 LOADED - Safe Mode ON")
-print("[MVSD v1.1] UI built")
+print("[MVSD v1.2] UI built")
