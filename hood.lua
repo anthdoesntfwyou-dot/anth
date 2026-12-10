@@ -1,27 +1,35 @@
--- HOOD AUTO KILL v1.0 | Hood Customs / Da Hood | Mobile Delta | Keyless
--- Auto Kill only: aimlock + auto shoot + auto stomp. No fly, no speed, no hitbox.
--- Alt account only. Da Hood bans for this.
+-- HOOD AUTO KILL v1.1 | Hood Customs / Da Hood | Mobile Delta | Keyless
+-- Target list by username (up to 3 at a time), Silent Aim, Fast Shoot, No Reload best-effort.
+-- Alt account only. Da Hood bans for this. No Reload is best-effort: ammo is server-side in Da Hood, it may still reload.
 local RunId = tostring(tick())
 getgenv().HoodAutoKillRunId = RunId
 local function isCurrent()
     return getgenv().HoodAutoKillRunId == RunId
 end
 local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local player = Players.LocalPlayer
-local mouse = player:GetMouse()
 local camera = workspace.CurrentCamera
 local S = {}
 S.AutoKill = false
-S.AimPart = "HumanoidRootPart"
-S.Range = 120
-S.Smooth = 0.2
+S.SilentAim = true
+S.NoReload = true
+S.Range = 200
+S.Smooth = 0.35
+S.Targets = {}
+S.TargetIndex = 1
 local oldGui = player.PlayerGui:FindFirstChild("HoodAutoKill")
 if oldGui then
     oldGui:Destroy()
 end
-local function isEnemy(p)
+local function splitNames(text)
+    local out = {}
+    for name in string.gmatch(text, "[^,%s]+") do
+        table.insert(out, name)
+    end
+    return out
+end
+local function isAlive(p)
     if p == player then
         return false
     end
@@ -37,9 +45,23 @@ local function isEnemy(p)
     end
     return true
 end
-local function getClosest()
-    local best = nil
-    local bestDist = S.Range
+local function isDowned(p)
+    if not p.Character then
+        return false
+    end
+    local be = p.Character:FindFirstChild("BodyEffects")
+    if be then
+        local ko = be:FindFirstChild("K.O")
+        if ko and ko.Value then
+            return true
+        end
+    end
+    return false
+end
+local function getTarget()
+    if #S.Targets == 0 then
+        return nil
+    end
     local myChar = player.Character
     if not myChar then
         return nil
@@ -48,19 +70,25 @@ local function getClosest()
     if not myRoot then
         return nil
     end
-    for i, p in ipairs(Players:GetPlayers()) do
-        if isEnemy(p) then
+    for i = 1, #S.Targets do
+        local idx = S.TargetIndex + i - 1
+        if idx > #S.Targets then
+            idx = idx - #S.Targets
+        end
+        local name = S.Targets[idx]
+        local p = Players:FindFirstChild(name)
+        if p and isAlive(p) then
             local root = p.Character:FindFirstChild("HumanoidRootPart")
             if root then
                 local d = (root.Position - myRoot.Position).Magnitude
-                if d < bestDist then
-                    bestDist = d
-                    best = p
+                if d <= S.Range then
+                    S.TargetIndex = idx
+                    return p
                 end
             end
         end
     end
-    return best
+    return nil
 end
 local function getTool()
     local char = player.Character
@@ -70,16 +98,33 @@ local function getTool()
     local tool = char:FindFirstChildOfClass("Tool")
     return tool
 end
+local function tryNoReload(tool)
+    if not S.NoReload then
+        return
+    end
+    if not tool then
+        return
+    end
+    pcall(function()
+        for i, v in ipairs(tool:GetDescendants()) do
+            if v:IsA("IntValue") or v:IsA("NumberValue") then
+                local n = string.lower(v.Name)
+                if n == "ammo" or n == "clip" or n == "magazine" or n == "bullets" then
+                    v.Value = 999
+                end
+            end
+        end
+    end)
+end
 local function stompTarget(target)
     if not target then
         return
     end
-    local char = player.Character
-    if not char then
+    if not isDowned(target) then
         return
     end
-    local hum = char:FindFirstChildOfClass("Humanoid")
-    if not hum then
+    local char = player.Character
+    if not char then
         return
     end
     local root = char:FindFirstChild("HumanoidRootPart")
@@ -90,27 +135,11 @@ local function stompTarget(target)
     if not tRoot then
         return
     end
-    local tHum = target.Character:FindFirstChildOfClass("Humanoid")
-    if not tHum then
-        return
-    end
-    if tHum.Health <= 0 then
-        return
-    end
-    if tHum:GetState() == Enum.HumanoidStateType.Physics then
-        return
-    end
-    local downed = target.Character:FindFirstChild("BodyEffects")
-    if downed then
-        local ko = downed:FindFirstChild("K.O")
-        if ko and ko.Value then
-            root.CFrame = tRoot.CFrame + Vector3.new(0, 3, 0)
-            task.wait(0.3)
-            local tool = getTool()
-            if tool then
-                tool:Activate()
-            end
-        end
+    root.CFrame = tRoot.CFrame + Vector3.new(0, 3, 0)
+    task.wait(0.3)
+    local tool = getTool()
+    if tool then
+        tool:Activate()
     end
 end
 local gui = Instance.new("ScreenGui")
@@ -119,8 +148,8 @@ gui.ResetOnSpawn = false
 gui.Parent = player.PlayerGui
 local frame = Instance.new("Frame")
 frame.Name = "Main"
-frame.Size = UDim2.new(0.85, 0, 0, 170)
-frame.Position = UDim2.new(0.075, 0, 0.3, 0)
+frame.Size = UDim2.new(0.88, 0, 0, 300)
+frame.Position = UDim2.new(0.06, 0, 0.2, 0)
 frame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
 frame.BorderSizePixel = 0
 frame.Parent = gui
@@ -131,7 +160,7 @@ local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -40, 0, 36)
 title.Position = UDim2.new(0, 10, 0, 0)
 title.BackgroundTransparency = 1
-title.Text = "HOOD AUTO KILL"
+title.Text = "HOOD AUTO KILL v1.1"
 title.TextColor3 = Color3.fromRGB(255, 60, 60)
 title.TextScaled = true
 title.Font = Enum.Font.SourceSansBold
@@ -146,23 +175,63 @@ closeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 closeBtn.TextScaled = true
 closeBtn.Font = Enum.Font.SourceSansBold
 closeBtn.Parent = frame
+local targetBox = Instance.new("TextBox")
+targetBox.Size = UDim2.new(1, -20, 0, 40)
+targetBox.Position = UDim2.new(0, 10, 0, 42)
+targetBox.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+targetBox.Text = ""
+targetBox.PlaceholderText = "Targets: name1, name2, name3"
+targetBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+targetBox.PlaceholderColor3 = Color3.fromRGB(150, 150, 150)
+targetBox.TextScaled = true
+targetBox.Font = Enum.Font.SourceSans
+targetBox.ClearTextOnFocus = false
+targetBox.Parent = frame
+local setBtn = Instance.new("TextButton")
+setBtn.Size = UDim2.new(1, -20, 0, 36)
+setBtn.Position = UDim2.new(0, 10, 0, 88)
+setBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+setBtn.Text = "SET TARGETS"
+setBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+setBtn.TextScaled = true
+setBtn.Font = Enum.Font.SourceSansBold
+setBtn.Parent = frame
 local killBtn = Instance.new("TextButton")
 killBtn.Size = UDim2.new(1, -20, 0, 50)
-killBtn.Position = UDim2.new(0, 10, 0, 45)
+killBtn.Position = UDim2.new(0, 10, 0, 130)
 killBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
 killBtn.Text = "AUTO KILL: OFF"
 killBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 killBtn.TextScaled = true
 killBtn.Font = Enum.Font.SourceSansBold
 killBtn.Parent = frame
+local silentBtn = Instance.new("TextButton")
+silentBtn.Size = UDim2.new(0.48, -5, 0, 40)
+silentBtn.Position = UDim2.new(0, 10, 0, 186)
+silentBtn.BackgroundColor3 = Color3.fromRGB(200, 40, 40)
+silentBtn.Text = "SILENT AIM: ON"
+silentBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+silentBtn.TextScaled = true
+silentBtn.Font = Enum.Font.SourceSansBold
+silentBtn.Parent = frame
+local reloadBtn = Instance.new("TextButton")
+reloadBtn.Size = UDim2.new(0.48, -5, 0, 40)
+reloadBtn.Position = UDim2.new(0.52, 5, 0, 186)
+reloadBtn.BackgroundColor3 = Color3.fromRGB(200, 40, 40)
+reloadBtn.Text = "NO RELOAD: ON"
+reloadBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+reloadBtn.TextScaled = true
+reloadBtn.Font = Enum.Font.SourceSansBold
+reloadBtn.Parent = frame
 local status = Instance.new("TextLabel")
-status.Size = UDim2.new(1, -20, 0, 30)
-status.Position = UDim2.new(0, 10, 0, 105)
+status.Size = UDim2.new(1, -20, 0, 60)
+status.Position = UDim2.new(0, 10, 0, 232)
 status.BackgroundTransparency = 1
-status.Text = "Equip a gun, tap AUTO KILL"
+status.Text = "Type 3 names, tap SET, equip gun, tap AUTO KILL"
 status.TextColor3 = Color3.fromRGB(180, 180, 180)
 status.TextScaled = true
 status.Font = Enum.Font.SourceSans
+status.TextWrapped = true
 status.Parent = frame
 local logo = Instance.new("TextButton")
 logo.Name = "Logo"
@@ -178,16 +247,52 @@ logo.Parent = gui
 local logoCorner = Instance.new("UICorner")
 logoCorner.CornerRadius = UDim.new(0, 30)
 logoCorner.Parent = logo
+setBtn.MouseButton1Click:Connect(function()
+    S.Targets = splitNames(targetBox.Text)
+    if #S.Targets > 3 then
+        local trimmed = {}
+        trimmed[1] = S.Targets[1]
+        trimmed[2] = S.Targets[2]
+        trimmed[3] = S.Targets[3]
+        S.Targets = trimmed
+    end
+    S.TargetIndex = 1
+    status.Text = "Targets set: " .. #S.Targets .. " - " .. targetBox.Text
+end)
 killBtn.MouseButton1Click:Connect(function()
+    if #S.Targets == 0 then
+        status.Text = "Set targets first!"
+        return
+    end
     S.AutoKill = not S.AutoKill
     if S.AutoKill then
         killBtn.Text = "AUTO KILL: ON"
         killBtn.BackgroundColor3 = Color3.fromRGB(200, 40, 40)
-        status.Text = "Auto Kill ON - hunting"
+        status.Text = "Auto Kill ON - hunting targets"
     else
         killBtn.Text = "AUTO KILL: OFF"
         killBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
         status.Text = "Auto Kill OFF"
+    end
+end)
+silentBtn.MouseButton1Click:Connect(function()
+    S.SilentAim = not S.SilentAim
+    if S.SilentAim then
+        silentBtn.Text = "SILENT AIM: ON"
+        silentBtn.BackgroundColor3 = Color3.fromRGB(200, 40, 40)
+    else
+        silentBtn.Text = "SILENT AIM: OFF"
+        silentBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+    end
+end)
+reloadBtn.MouseButton1Click:Connect(function()
+    S.NoReload = not S.NoReload
+    if S.NoReload then
+        reloadBtn.Text = "NO RELOAD: ON"
+        reloadBtn.BackgroundColor3 = Color3.fromRGB(200, 40, 40)
+    else
+        reloadBtn.Text = "NO RELOAD: OFF"
+        reloadBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
     end
 end)
 closeBtn.MouseButton1Click:Connect(function()
@@ -235,27 +340,48 @@ UserInputService.InputEnded:Connect(function(input)
 end)
 task.spawn(function()
     while isCurrent() do
-        task.wait(0.1)
+        task.wait(0.05)
         if S.AutoKill then
-            local target = getClosest()
+            local target = getTarget()
             if target then
-                status.Text = "Target: " .. target.Name
-                local part = target.Character:FindFirstChild(S.AimPart)
-                if part then
-                    local targetPos = part.Position
-                    local camPos = camera.CFrame.Position
-                    local look = CFrame.lookAt(camPos, targetPos)
-                    camera.CFrame = camera.CFrame:Lerp(look, S.Smooth)
-                    local tool = getTool()
-                    if tool then
-                        tool:Activate()
-                    end
+                if isDowned(target) then
+                    status.Text = "Stomping: " .. target.Name
                     stompTarget(target)
+                    S.TargetIndex = S.TargetIndex + 1
+                    if S.TargetIndex > #S.Targets then
+                        S.TargetIndex = 1
+                    end
+                else
+                    status.Text = "Killing: " .. target.Name
+                    local head = target.Character:FindFirstChild("Head")
+                    local root = target.Character:FindFirstChild("HumanoidRootPart")
+                    if head and root then
+                        local tool = getTool()
+                        tryNoReload(tool)
+                        if S.SilentAim then
+                            local oldCf = camera.CFrame
+                            local camPos = camera.CFrame.Position
+                            local look = CFrame.lookAt(camPos, head.Position)
+                            camera.CFrame = look
+                            if tool then
+                                tool:Activate()
+                            end
+                            task.wait(0.15)
+                            camera.CFrame = oldCf
+                        else
+                            local camPos = camera.CFrame.Position
+                            local look = CFrame.lookAt(camPos, head.Position)
+                            camera.CFrame = camera.CFrame:Lerp(look, S.Smooth)
+                            if tool then
+                                tool:Activate()
+                            end
+                        end
+                    end
                 end
             else
-                status.Text = "No target in range"
+                status.Text = "Targets not in range / not in game"
             end
         end
     end
 end)
-print("HOOD AUTO KILL v1.0 LOADED - tap AUTO KILL")
+print("HOOD AUTO KILL v1.1 LOADED - set targets first")
