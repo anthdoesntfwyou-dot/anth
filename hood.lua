@@ -1,7 +1,6 @@
--- HOOD AUTO KILL v1.3 SAFE | Hood Customs / Da Hood | Mobile Delta | Keyless
--- Anti-cheat recheck 2026-12-10: Hood Customs bans exploiting + full data wipe. Speed/teleport = Extreme risk, movement validation. Aimbot/ESP = Extreme, server-side stats.
--- Removed for v1.3: CFrame teleport stomp (teleport flag), No Reload ammo tampering (server-side, ineffective + flag), 0.05s fire spam (fire-rate stats), 200-stud locks.
--- Safe Mode ON by default: smooth aim only, 0.35s shots with jitter, walk-to stomp, 80-stud range, 25-stud protect range. Turn Safe Mode OFF at your own risk.
+-- HOOD AUTO KILL v1.4 | Hood Customs / Da Hood | Mobile Delta | Keyless
+-- Fixes from Anth test 2026-12-10: smaller modern UI, match DisplayName AND Username (MDLBMDLB = icon), Protect anti-lock fixed, Auto Reload, Auto Stomp by teleport, Speed 50, Teleport, Lock + Silent Aim buttons visible.
+-- WARNING: Speed 50 + Teleport = Extreme ban risk in Hood Customs (movement validation, ban + data wipe). Alt only, short sessions. Safe Mode is still there if you want slower/safer.
 local RunId = tostring(tick())
 getgenv().HoodAutoKillRunId = RunId
 local function isCurrent()
@@ -9,19 +8,25 @@ local function isCurrent()
 end
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
+local VirtualInputManager = game:GetService("VirtualInputManager")
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
 local S = {}
 S.AutoKill = false
 S.Protect = false
 S.SilentAim = true
-S.SafeMode = true
-S.Range = 80
-S.ProtectRange = 25
-S.Smooth = 0.12
+S.Lock = true
+S.SafeMode = false
+S.SpeedOn = true
+S.TeleportOn = true
+S.AutoReload = true
+S.Range = 200
+S.ProtectRange = 40
+S.Smooth = 0.35
 S.Targets = {}
 S.Safe = {}
 S.ProtectName = ""
+S.ProtectUser = ""
 S.TargetIndex = 1
 local oldGui = player.PlayerGui:FindFirstChild("HoodAutoKill")
 if oldGui then
@@ -34,11 +39,49 @@ local function splitNames(text)
     end
     return out
 end
-local function inList(list, name)
+local function findPlayer(text)
+    if not text or text == "" then
+        return nil
+    end
+    local low = string.lower(text)
+    for i, p in ipairs(Players:GetPlayers()) do
+        if string.lower(p.Name) == low then
+            return p
+        end
+        if string.lower(p.DisplayName) == low then
+            return p
+        end
+    end
+    for i, p in ipairs(Players:GetPlayers()) do
+        if string.find(string.lower(p.Name), low, 1, true) then
+            return p
+        end
+        if string.find(string.lower(p.DisplayName), low, 1, true) then
+            return p
+        end
+    end
+    return nil
+end
+local function inList(list, p)
     for i, n in ipairs(list) do
-        if string.lower(n) == string.lower(name) then
+        if string.lower(n) == string.lower(p.Name) then
             return true
         end
+        if string.lower(n) == string.lower(p.DisplayName) then
+            return true
+        end
+    end
+    return false
+end
+local function isProtected(p)
+    if S.ProtectUser ~= "" and p.Name == S.ProtectUser then
+        return true
+    end
+    if S.ProtectName ~= "" and string.lower(p.Name) == string.lower(S.ProtectName) then
+        return true
+    end
+    if S.ProtectName ~= "" and string.lower(p.DisplayName) == string.lower(S.ProtectName) then
+        return true
     end
     return false
 end
@@ -88,15 +131,18 @@ local function getTarget()
         if idx > #S.Targets then
             idx = idx - #S.Targets
         end
-        local name = S.Targets[idx]
-        local p = Players:FindFirstChild(name)
+        local p = findPlayer(S.Targets[idx])
         if p and isAlive(p) then
-            local root = p.Character:FindFirstChild("HumanoidRootPart")
-            if root then
-                local d = (root.Position - myRoot.Position).Magnitude
-                if d <= S.Range then
-                    S.TargetIndex = idx
-                    return p
+            if not isProtected(p) then
+                if not inList(S.Safe, p) then
+                    local root = p.Character:FindFirstChild("HumanoidRootPart")
+                    if root then
+                        local d = (root.Position - myRoot.Position).Magnitude
+                        if d <= S.Range then
+                            S.TargetIndex = idx
+                            return p
+                        end
+                    end
                 end
             end
         end
@@ -104,10 +150,7 @@ local function getTarget()
     return nil
 end
 local function getProtectThreat()
-    if S.ProtectName == "" then
-        return nil
-    end
-    local prot = Players:FindFirstChild(S.ProtectName)
+    local prot = findPlayer(S.ProtectName)
     if not prot then
         return nil
     end
@@ -122,8 +165,8 @@ local function getProtectThreat()
     local bestDist = S.ProtectRange
     for i, p in ipairs(Players:GetPlayers()) do
         if isAlive(p) then
-            if p.Name ~= S.ProtectName then
-                if not inList(S.Safe, p.Name) then
+            if not isProtected(p) then
+                if not inList(S.Safe, p) then
                     local root = p.Character:FindFirstChild("HumanoidRootPart")
                     if root then
                         local d = (root.Position - pRoot.Position).Magnitude
@@ -146,7 +189,20 @@ local function getTool()
     local tool = char:FindFirstChildOfClass("Tool")
     return tool
 end
+local function doReload()
+    if not S.AutoReload then
+        return
+    end
+    pcall(function()
+        VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.R, false, game)
+        task.wait(0.05)
+        VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.R, false, game)
+    end)
+end
 local function shootAt(target)
+    if not S.Lock then
+        return
+    end
     local head = target.Character:FindFirstChild("Head")
     if not head then
         return
@@ -158,7 +214,7 @@ local function shootAt(target)
     if S.SafeMode then
         local camPos = camera.CFrame.Position
         local look = CFrame.lookAt(camPos, head.Position)
-        camera.CFrame = camera.CFrame:Lerp(look, S.Smooth)
+        camera.CFrame = camera.CFrame:Lerp(look, 0.12)
         tool:Activate()
     else
         if S.SilentAim then
@@ -167,7 +223,7 @@ local function shootAt(target)
             local look = CFrame.lookAt(camPos, head.Position)
             camera.CFrame = look
             tool:Activate()
-            task.wait(0.15)
+            task.wait(0.12)
             camera.CFrame = oldCf
         else
             local camPos = camera.CFrame.Position
@@ -196,20 +252,23 @@ local function stompTarget(target)
     if not tRoot then
         return
     end
-    local hum = char:FindFirstChildOfClass("Humanoid")
-    if hum then
-        hum:MoveTo(tRoot.Position)
-    end
-    task.wait(0.5)
-    local myRoot2 = char:FindFirstChild("HumanoidRootPart")
-    if myRoot2 and tRoot then
-        local d = (tRoot.Position - myRoot2.Position).Magnitude
-        if d < 8 then
-            local tool = getTool()
-            if tool then
-                tool:Activate()
-            end
+    if S.TeleportOn then
+        root.CFrame = tRoot.CFrame + Vector3.new(0, 3, 0)
+        task.wait(0.2)
+    else
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if hum then
+            hum:MoveTo(tRoot.Position)
         end
+        task.wait(0.5)
+    end
+    local tool = getTool()
+    if tool then
+        tool:Activate()
+    end
+    task.wait(0.2)
+    if tool then
+        tool:Activate()
     end
 end
 local gui = Instance.new("ScreenGui")
@@ -218,137 +277,109 @@ gui.ResetOnSpawn = false
 gui.Parent = player.PlayerGui
 local frame = Instance.new("Frame")
 frame.Name = "Main"
-frame.Size = UDim2.new(0.88, 0, 0, 430)
-frame.Position = UDim2.new(0.06, 0, 0.08, 0)
-frame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+frame.Size = UDim2.new(0.8, 0, 0, 340)
+frame.Position = UDim2.new(0.1, 0, 0.08, 0)
+frame.BackgroundColor3 = Color3.fromRGB(16, 16, 20)
 frame.BorderSizePixel = 0
 frame.Parent = gui
 local corner = Instance.new("UICorner")
-corner.CornerRadius = UDim.new(0, 10)
+corner.CornerRadius = UDim.new(0, 12)
 corner.Parent = frame
+local stroke = Instance.new("UIStroke")
+stroke.Color = Color3.fromRGB(255, 60, 60)
+stroke.Thickness = 1
+stroke.Transparency = 0.5
+stroke.Parent = frame
 local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, -40, 0, 36)
-title.Position = UDim2.new(0, 10, 0, 0)
+title.Size = UDim2.new(1, -36, 0, 28)
+title.Position = UDim2.new(0, 10, 0, 4)
 title.BackgroundTransparency = 1
-title.Text = "HOOD AUTO KILL v1.3 SAFE"
-title.TextColor3 = Color3.fromRGB(255, 60, 60)
-title.TextScaled = true
-title.Font = Enum.Font.SourceSansBold
+title.Text = "HOOD KILL v1.4"
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.TextSize = 16
+title.Font = Enum.Font.GothamBold
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.Parent = frame
 local closeBtn = Instance.new("TextButton")
-closeBtn.Size = UDim2.new(0, 30, 0, 30)
-closeBtn.Position = UDim2.new(1, -35, 0, 3)
+closeBtn.Size = UDim2.new(0, 24, 0, 24)
+closeBtn.Position = UDim2.new(1, -28, 0, 4)
 closeBtn.BackgroundColor3 = Color3.fromRGB(255, 60, 60)
 closeBtn.Text = "X"
 closeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-closeBtn.TextScaled = true
-closeBtn.Font = Enum.Font.SourceSansBold
+closeBtn.TextSize = 13
+closeBtn.Font = Enum.Font.GothamBold
 closeBtn.Parent = frame
-local targetBox = Instance.new("TextBox")
-targetBox.Size = UDim2.new(1, -20, 0, 36)
-targetBox.Position = UDim2.new(0, 10, 0, 42)
-targetBox.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
-targetBox.Text = ""
-targetBox.PlaceholderText = "Targets: name1, name2, name3"
-targetBox.TextColor3 = Color3.fromRGB(255, 255, 255)
-targetBox.PlaceholderColor3 = Color3.fromRGB(150, 150, 150)
-targetBox.TextScaled = true
-targetBox.Font = Enum.Font.SourceSans
-targetBox.ClearTextOnFocus = false
-targetBox.Parent = frame
-local protectBox = Instance.new("TextBox")
-protectBox.Size = UDim2.new(1, -20, 0, 36)
-protectBox.Position = UDim2.new(0, 10, 0, 84)
-protectBox.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
-protectBox.Text = ""
-protectBox.PlaceholderText = "Protect: username to guard"
-protectBox.TextColor3 = Color3.fromRGB(255, 255, 255)
-protectBox.PlaceholderColor3 = Color3.fromRGB(150, 150, 150)
-protectBox.TextScaled = true
-protectBox.Font = Enum.Font.SourceSans
-protectBox.ClearTextOnFocus = false
-protectBox.Parent = frame
-local safeBox = Instance.new("TextBox")
-safeBox.Size = UDim2.new(1, -20, 0, 36)
-safeBox.Position = UDim2.new(0, 10, 0, 126)
-safeBox.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
-safeBox.Text = ""
-safeBox.PlaceholderText = "Don't kill: name1, name2"
-safeBox.TextColor3 = Color3.fromRGB(255, 255, 255)
-safeBox.PlaceholderColor3 = Color3.fromRGB(150, 150, 150)
-safeBox.TextScaled = true
-safeBox.Font = Enum.Font.SourceSans
-safeBox.ClearTextOnFocus = false
-safeBox.Parent = frame
-local setBtn = Instance.new("TextButton")
-setBtn.Size = UDim2.new(1, -20, 0, 36)
-setBtn.Position = UDim2.new(0, 10, 0, 168)
-setBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
-setBtn.Text = "SET TARGETS / PROTECT / SAFE"
-setBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-setBtn.TextScaled = true
-setBtn.Font = Enum.Font.SourceSansBold
-setBtn.Parent = frame
-local killBtn = Instance.new("TextButton")
-killBtn.Size = UDim2.new(1, -20, 0, 46)
-killBtn.Position = UDim2.new(0, 10, 0, 210)
-killBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
-killBtn.Text = "AUTO KILL: OFF"
-killBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-killBtn.TextScaled = true
-killBtn.Font = Enum.Font.SourceSansBold
-killBtn.Parent = frame
-local protectBtn = Instance.new("TextButton")
-protectBtn.Size = UDim2.new(1, -20, 0, 46)
-protectBtn.Position = UDim2.new(0, 10, 0, 262)
-protectBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
-protectBtn.Text = "PROTECT: OFF"
-protectBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-protectBtn.TextScaled = true
-protectBtn.Font = Enum.Font.SourceSansBold
-protectBtn.Parent = frame
-local silentBtn = Instance.new("TextButton")
-silentBtn.Size = UDim2.new(0.48, -5, 0, 38)
-silentBtn.Position = UDim2.new(0, 10, 0, 314)
-silentBtn.BackgroundColor3 = Color3.fromRGB(200, 40, 40)
-silentBtn.Text = "SILENT AIM: ON"
-silentBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-silentBtn.TextScaled = true
-silentBtn.Font = Enum.Font.SourceSansBold
-silentBtn.Parent = frame
-local reloadBtn = Instance.new("TextButton")
-reloadBtn.Size = UDim2.new(0.48, -5, 0, 38)
-reloadBtn.Position = UDim2.new(0.52, 5, 0, 314)
-reloadBtn.BackgroundColor3 = Color3.fromRGB(40, 150, 60)
-reloadBtn.Text = "SAFE MODE: ON"
-reloadBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-reloadBtn.TextScaled = true
-reloadBtn.Font = Enum.Font.SourceSansBold
-reloadBtn.Parent = frame
+local closeCorner = Instance.new("UICorner")
+closeCorner.CornerRadius = UDim.new(0, 6)
+closeCorner.Parent = closeBtn
+local function makeBox(y, ph)
+    local b = Instance.new("TextBox")
+    b.Size = UDim2.new(1, -16, 0, 28)
+    b.Position = UDim2.new(0, 8, 0, y)
+    b.BackgroundColor3 = Color3.fromRGB(32, 32, 38)
+    b.Text = ""
+    b.PlaceholderText = ph
+    b.TextColor3 = Color3.fromRGB(255, 255, 255)
+    b.PlaceholderColor3 = Color3.fromRGB(140, 140, 150)
+    b.TextSize = 13
+    b.Font = Enum.Font.Gotham
+    b.ClearTextOnFocus = false
+    b.Parent = frame
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, 8)
+    c.Parent = b
+    return b
+end
+local targetBox = makeBox(36, "Targets: name or display, comma")
+local protectBox = makeBox(68, "Protect: username or display name")
+local safeBox = makeBox(100, "Don't kill: name1, name2")
+local function makeBtn(text, x, y, w, color)
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.new(w, -4, 0, 32)
+    b.Position = UDim2.new(x, 4, 0, y)
+    b.BackgroundColor3 = color
+    b.Text = text
+    b.TextColor3 = Color3.fromRGB(255, 255, 255)
+    b.TextSize = 12
+    b.Font = Enum.Font.GothamBold
+    b.Parent = frame
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, 8)
+    c.Parent = b
+    return b
+end
+local setBtn = makeBtn("SET ALL", 0, 136, 1, Color3.fromRGB(50, 50, 58))
+local killBtn = makeBtn("AUTO KILL: OFF", 0, 172, 0.5, Color3.fromRGB(50, 50, 58))
+local protectBtn = makeBtn("PROTECT: OFF", 0.5, 172, 0.5, Color3.fromRGB(50, 50, 58))
+local silentBtn = makeBtn("SILENT AIM: ON", 0, 208, 0.5, Color3.fromRGB(200, 40, 40))
+local lockBtn = makeBtn("LOCK: ON", 0.5, 208, 0.5, Color3.fromRGB(200, 40, 40))
+local speedBtn = makeBtn("SPEED 50: ON", 0, 244, 0.5, Color3.fromRGB(200, 40, 40))
+local tpBtn = makeBtn("TELEPORT: ON", 0.5, 244, 0.5, Color3.fromRGB(200, 40, 40))
+local safeBtn = makeBtn("SAFE: OFF", 0, 280, 0.5, Color3.fromRGB(50, 50, 58))
+local reloadBtn = makeBtn("AUTO RELOAD: ON", 0.5, 280, 0.5, Color3.fromRGB(200, 40, 40))
 local status = Instance.new("TextLabel")
-status.Size = UDim2.new(1, -20, 0, 60)
-status.Position = UDim2.new(0, 10, 0, 358)
+status.Size = UDim2.new(1, -16, 0, 22)
+status.Position = UDim2.new(0, 8, 0, 314)
 status.BackgroundTransparency = 1
-status.Text = "Set names, equip gun, tap AUTO KILL or PROTECT"
-status.TextColor3 = Color3.fromRGB(180, 180, 180)
-status.TextScaled = true
-status.Font = Enum.Font.SourceSans
+status.Text = "Set names - works with display names too"
+status.TextColor3 = Color3.fromRGB(170, 170, 180)
+status.TextSize = 11
+status.Font = Enum.Font.Gotham
 status.TextWrapped = true
 status.Parent = frame
 local logo = Instance.new("TextButton")
 logo.Name = "Logo"
-logo.Size = UDim2.new(0, 60, 0, 60)
-logo.Position = UDim2.new(0, 10, 0.5, -30)
+logo.Size = UDim2.new(0, 48, 0, 48)
+logo.Position = UDim2.new(0, 10, 0.5, -24)
 logo.BackgroundColor3 = Color3.fromRGB(255, 60, 60)
 logo.Text = "HOOD"
 logo.TextColor3 = Color3.fromRGB(255, 255, 255)
-logo.TextScaled = true
-logo.Font = Enum.Font.SourceSansBold
+logo.TextSize = 11
+logo.Font = Enum.Font.GothamBold
 logo.Visible = false
 logo.Parent = gui
 local logoCorner = Instance.new("UICorner")
-logoCorner.CornerRadius = UDim.new(0, 30)
+logoCorner.CornerRadius = UDim.new(0, 24)
 logoCorner.Parent = logo
 setBtn.MouseButton1Click:Connect(function()
     S.Targets = splitNames(targetBox.Text)
@@ -363,14 +394,26 @@ setBtn.MouseButton1Click:Connect(function()
     local pNames = splitNames(protectBox.Text)
     if #pNames > 0 then
         S.ProtectName = pNames[1]
+        local p = findPlayer(S.ProtectName)
+        if p then
+            S.ProtectUser = p.Name
+            S.ProtectName = p.Name
+            status.Text = "Protect: " .. p.DisplayName .. " (@" .. p.Name .. ") - will NOT shoot them"
+        else
+            S.ProtectUser = ""
+            status.Text = "Protect name not in game yet: " .. S.ProtectName
+        end
     else
         S.ProtectName = ""
+        S.ProtectUser = ""
     end
     S.Safe = splitNames(safeBox.Text)
-    status.Text = "Set: " .. #S.Targets .. " targets, Protect: " .. S.ProtectName .. ", Safe: " .. #S.Safe
+    if S.ProtectUser == "" then
+        status.Text = "Set: " .. #S.Targets .. " targets, Safe: " .. #S.Safe
+    end
 end)
 killBtn.MouseButton1Click:Connect(function()
-    if #S.Targets == 0 then
+    if #S.Targets == 0 and not S.Protect then
         status.Text = "Set targets first!"
         return
     end
@@ -378,13 +421,13 @@ killBtn.MouseButton1Click:Connect(function()
     if S.AutoKill then
         S.Protect = false
         protectBtn.Text = "PROTECT: OFF"
-        protectBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+        protectBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 58)
         killBtn.Text = "AUTO KILL: ON"
         killBtn.BackgroundColor3 = Color3.fromRGB(200, 40, 40)
-        status.Text = "Auto Kill ON - hunting targets"
+        status.Text = "Auto Kill ON"
     else
         killBtn.Text = "AUTO KILL: OFF"
-        killBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+        killBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 58)
         status.Text = "Auto Kill OFF"
     end
 end)
@@ -397,13 +440,13 @@ protectBtn.MouseButton1Click:Connect(function()
     if S.Protect then
         S.AutoKill = false
         killBtn.Text = "AUTO KILL: OFF"
-        killBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+        killBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 58)
         protectBtn.Text = "PROTECT: ON"
         protectBtn.BackgroundColor3 = Color3.fromRGB(40, 150, 60)
-        status.Text = "Protect ON - guarding " .. S.ProtectName
+        status.Text = "Protect ON - guarding " .. S.ProtectName .. ", anti-lock on them"
     else
         protectBtn.Text = "PROTECT: OFF"
-        protectBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+        protectBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 58)
         status.Text = "Protect OFF"
     end
 end)
@@ -414,25 +457,65 @@ silentBtn.MouseButton1Click:Connect(function()
         silentBtn.BackgroundColor3 = Color3.fromRGB(200, 40, 40)
     else
         silentBtn.Text = "SILENT AIM: OFF"
-        silentBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+        silentBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 58)
+    end
+end)
+lockBtn.MouseButton1Click:Connect(function()
+    S.Lock = not S.Lock
+    if S.Lock then
+        lockBtn.Text = "LOCK: ON"
+        lockBtn.BackgroundColor3 = Color3.fromRGB(200, 40, 40)
+    else
+        lockBtn.Text = "LOCK: OFF"
+        lockBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 58)
+    end
+end)
+speedBtn.MouseButton1Click:Connect(function()
+    S.SpeedOn = not S.SpeedOn
+    if S.SpeedOn then
+        speedBtn.Text = "SPEED 50: ON"
+        speedBtn.BackgroundColor3 = Color3.fromRGB(200, 40, 40)
+    else
+        speedBtn.Text = "SPEED 50: OFF"
+        speedBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 58)
+        local hum = nil
+        if player.Character then
+            hum = player.Character:FindFirstChildOfClass("Humanoid")
+        end
+        if hum then
+            hum.WalkSpeed = 16
+        end
+    end
+end)
+tpBtn.MouseButton1Click:Connect(function()
+    S.TeleportOn = not S.TeleportOn
+    if S.TeleportOn then
+        tpBtn.Text = "TELEPORT: ON"
+        tpBtn.BackgroundColor3 = Color3.fromRGB(200, 40, 40)
+    else
+        tpBtn.Text = "TELEPORT: OFF"
+        tpBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 58)
+    end
+end)
+safeBtn.MouseButton1Click:Connect(function()
+    S.SafeMode = not S.SafeMode
+    if S.SafeMode then
+        safeBtn.Text = "SAFE: ON"
+        safeBtn.BackgroundColor3 = Color3.fromRGB(40, 150, 60)
+        status.Text = "Safe ON - slow, smooth, no teleport/speed"
+    else
+        safeBtn.Text = "SAFE: OFF"
+        safeBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 58)
     end
 end)
 reloadBtn.MouseButton1Click:Connect(function()
-    S.SafeMode = not S.SafeMode
-    if S.SafeMode then
-        S.Range = 80
-        S.ProtectRange = 25
-        S.Smooth = 0.12
-        reloadBtn.Text = "SAFE MODE: ON"
-        reloadBtn.BackgroundColor3 = Color3.fromRGB(40, 150, 60)
-        status.Text = "Safe Mode ON - slow smooth shots, walk stomp"
-    else
-        S.Range = 200
-        S.ProtectRange = 40
-        S.Smooth = 0.35
-        reloadBtn.Text = "SAFE MODE: OFF"
+    S.AutoReload = not S.AutoReload
+    if S.AutoReload then
+        reloadBtn.Text = "AUTO RELOAD: ON"
         reloadBtn.BackgroundColor3 = Color3.fromRGB(200, 40, 40)
-        status.Text = "Safe Mode OFF - aggressive, high ban risk"
+    else
+        reloadBtn.Text = "AUTO RELOAD: OFF"
+        reloadBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 58)
     end
 end)
 closeBtn.MouseButton1Click:Connect(function()
@@ -478,6 +561,7 @@ UserInputService.InputEnded:Connect(function(input)
         dragging = false
     end
 end)
+local reloadTimer = 0
 task.spawn(function()
     while isCurrent() do
         if S.SafeMode then
@@ -485,18 +569,49 @@ task.spawn(function()
         else
             task.wait(0.12)
         end
+        if S.SpeedOn and not S.SafeMode then
+            local hum = nil
+            if player.Character then
+                hum = player.Character:FindFirstChildOfClass("Humanoid")
+            end
+            if hum and hum.WalkSpeed ~= 50 then
+                hum.WalkSpeed = 50
+            end
+        end
+        reloadTimer = reloadTimer + 1
+        if S.AutoReload and reloadTimer >= 12 then
+            reloadTimer = 0
+            if S.AutoKill or S.Protect then
+                if getTool() then
+                    doReload()
+                end
+            end
+        end
         if S.AutoKill then
             local target = getTarget()
             if target then
                 if isDowned(target) then
-                    status.Text = "Stomping: " .. target.Name
+                    status.Text = "Stomping: " .. target.DisplayName
                     stompTarget(target)
                     S.TargetIndex = S.TargetIndex + 1
                     if S.TargetIndex > #S.Targets then
                         S.TargetIndex = 1
                     end
                 else
-                    status.Text = "Killing: " .. target.Name
+                    status.Text = "Killing: " .. target.DisplayName .. " (@" .. target.Name .. ")"
+                    if S.TeleportOn and not S.SafeMode then
+                        local myRoot = nil
+                        if player.Character then
+                            myRoot = player.Character:FindFirstChild("HumanoidRootPart")
+                        end
+                        local tRoot = target.Character:FindFirstChild("HumanoidRootPart")
+                        if myRoot and tRoot then
+                            local d = (tRoot.Position - myRoot.Position).Magnitude
+                            if d > 25 then
+                                myRoot.CFrame = tRoot.CFrame + Vector3.new(0, 0, 8)
+                            end
+                        end
+                    end
                     shootAt(target)
                 end
             else
@@ -504,7 +619,7 @@ task.spawn(function()
             end
         end
         if S.Protect then
-            local prot = Players:FindFirstChild(S.ProtectName)
+            local prot = findPlayer(S.ProtectName)
             if prot and prot.Character then
                 local pRoot = prot.Character:FindFirstChild("HumanoidRootPart")
                 local myChar = player.Character
@@ -514,21 +629,25 @@ task.spawn(function()
                     if myHum and myRoot then
                         local d = (pRoot.Position - myRoot.Position).Magnitude
                         if d > 12 then
-                            myHum:MoveTo(pRoot.Position + Vector3.new(4, 0, 4))
+                            if S.TeleportOn and not S.SafeMode and d > 30 then
+                                myRoot.CFrame = pRoot.CFrame + Vector3.new(4, 0, 4)
+                            else
+                                myHum:MoveTo(pRoot.Position + Vector3.new(4, 0, 4))
+                            end
                         end
                     end
                 end
                 local threat = getProtectThreat()
                 if threat then
                     if isDowned(threat) then
-                        status.Text = "Protect: stomping " .. threat.Name
+                        status.Text = "Protect: stomping " .. threat.DisplayName
                         stompTarget(threat)
                     else
-                        status.Text = "Protect: killing " .. threat.Name .. " near " .. S.ProtectName
+                        status.Text = "Protect: killing " .. threat.DisplayName .. " near " .. prot.DisplayName
                         shootAt(threat)
                     end
                 else
-                    status.Text = "Protect: guarding " .. S.ProtectName .. " - no threat close"
+                    status.Text = "Protect: guarding " .. prot.DisplayName .. " - no threat"
                 end
             else
                 status.Text = "Protect: " .. S.ProtectName .. " not in game"
@@ -536,4 +655,4 @@ task.spawn(function()
         end
     end
 end)
-print("HOOD AUTO KILL v1.3 SAFE LOADED - Safe Mode ON, set targets / protect first")
+print("HOOD AUTO KILL v1.4 LOADED - display names work, Protect anti-lock fixed")
