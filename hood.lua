@@ -1,6 +1,7 @@
--- HOOD AUTO KILL v1.2 | Hood Customs / Da Hood | Mobile Delta | Keyless
--- Auto Kill target list (3 names) + PROTECT mode: follow a user, kill-aura anyone who gets close to them, never kill Safe list.
--- Alt account only. Protect follow uses walk-to, no teleport, to stay safer.
+-- HOOD AUTO KILL v1.3 SAFE | Hood Customs / Da Hood | Mobile Delta | Keyless
+-- Anti-cheat recheck 2026-12-10: Hood Customs bans exploiting + full data wipe. Speed/teleport = Extreme risk, movement validation. Aimbot/ESP = Extreme, server-side stats.
+-- Removed for v1.3: CFrame teleport stomp (teleport flag), No Reload ammo tampering (server-side, ineffective + flag), 0.05s fire spam (fire-rate stats), 200-stud locks.
+-- Safe Mode ON by default: smooth aim only, 0.35s shots with jitter, walk-to stomp, 80-stud range, 25-stud protect range. Turn Safe Mode OFF at your own risk.
 local RunId = tostring(tick())
 getgenv().HoodAutoKillRunId = RunId
 local function isCurrent()
@@ -14,10 +15,10 @@ local S = {}
 S.AutoKill = false
 S.Protect = false
 S.SilentAim = true
-S.NoReload = true
-S.Range = 200
-S.ProtectRange = 40
-S.Smooth = 0.35
+S.SafeMode = true
+S.Range = 80
+S.ProtectRange = 25
+S.Smooth = 0.12
 S.Targets = {}
 S.Safe = {}
 S.ProtectName = ""
@@ -145,46 +146,33 @@ local function getTool()
     local tool = char:FindFirstChildOfClass("Tool")
     return tool
 end
-local function tryNoReload(tool)
-    if not S.NoReload then
-        return
-    end
-    if not tool then
-        return
-    end
-    pcall(function()
-        for i, v in ipairs(tool:GetDescendants()) do
-            if v:IsA("IntValue") or v:IsA("NumberValue") then
-                local n = string.lower(v.Name)
-                if n == "ammo" or n == "clip" or n == "magazine" or n == "bullets" then
-                    v.Value = 999
-                end
-            end
-        end
-    end)
-end
 local function shootAt(target)
     local head = target.Character:FindFirstChild("Head")
     if not head then
         return
     end
     local tool = getTool()
-    tryNoReload(tool)
-    if S.SilentAim then
-        local oldCf = camera.CFrame
-        local camPos = camera.CFrame.Position
-        local look = CFrame.lookAt(camPos, head.Position)
-        camera.CFrame = look
-        if tool then
-            tool:Activate()
-        end
-        task.wait(0.15)
-        camera.CFrame = oldCf
-    else
+    if not tool then
+        return
+    end
+    if S.SafeMode then
         local camPos = camera.CFrame.Position
         local look = CFrame.lookAt(camPos, head.Position)
         camera.CFrame = camera.CFrame:Lerp(look, S.Smooth)
-        if tool then
+        tool:Activate()
+    else
+        if S.SilentAim then
+            local oldCf = camera.CFrame
+            local camPos = camera.CFrame.Position
+            local look = CFrame.lookAt(camPos, head.Position)
+            camera.CFrame = look
+            tool:Activate()
+            task.wait(0.15)
+            camera.CFrame = oldCf
+        else
+            local camPos = camera.CFrame.Position
+            local look = CFrame.lookAt(camPos, head.Position)
+            camera.CFrame = camera.CFrame:Lerp(look, S.Smooth)
             tool:Activate()
         end
     end
@@ -208,11 +196,20 @@ local function stompTarget(target)
     if not tRoot then
         return
     end
-    root.CFrame = tRoot.CFrame + Vector3.new(0, 3, 0)
-    task.wait(0.3)
-    local tool = getTool()
-    if tool then
-        tool:Activate()
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    if hum then
+        hum:MoveTo(tRoot.Position)
+    end
+    task.wait(0.5)
+    local myRoot2 = char:FindFirstChild("HumanoidRootPart")
+    if myRoot2 and tRoot then
+        local d = (tRoot.Position - myRoot2.Position).Magnitude
+        if d < 8 then
+            local tool = getTool()
+            if tool then
+                tool:Activate()
+            end
+        end
     end
 end
 local gui = Instance.new("ScreenGui")
@@ -233,7 +230,7 @@ local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -40, 0, 36)
 title.Position = UDim2.new(0, 10, 0, 0)
 title.BackgroundTransparency = 1
-title.Text = "HOOD AUTO KILL v1.2"
+title.Text = "HOOD AUTO KILL v1.3 SAFE"
 title.TextColor3 = Color3.fromRGB(255, 60, 60)
 title.TextScaled = true
 title.Font = Enum.Font.SourceSansBold
@@ -323,8 +320,8 @@ silentBtn.Parent = frame
 local reloadBtn = Instance.new("TextButton")
 reloadBtn.Size = UDim2.new(0.48, -5, 0, 38)
 reloadBtn.Position = UDim2.new(0.52, 5, 0, 314)
-reloadBtn.BackgroundColor3 = Color3.fromRGB(200, 40, 40)
-reloadBtn.Text = "NO RELOAD: ON"
+reloadBtn.BackgroundColor3 = Color3.fromRGB(40, 150, 60)
+reloadBtn.Text = "SAFE MODE: ON"
 reloadBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 reloadBtn.TextScaled = true
 reloadBtn.Font = Enum.Font.SourceSansBold
@@ -421,13 +418,21 @@ silentBtn.MouseButton1Click:Connect(function()
     end
 end)
 reloadBtn.MouseButton1Click:Connect(function()
-    S.NoReload = not S.NoReload
-    if S.NoReload then
-        reloadBtn.Text = "NO RELOAD: ON"
-        reloadBtn.BackgroundColor3 = Color3.fromRGB(200, 40, 40)
+    S.SafeMode = not S.SafeMode
+    if S.SafeMode then
+        S.Range = 80
+        S.ProtectRange = 25
+        S.Smooth = 0.12
+        reloadBtn.Text = "SAFE MODE: ON"
+        reloadBtn.BackgroundColor3 = Color3.fromRGB(40, 150, 60)
+        status.Text = "Safe Mode ON - slow smooth shots, walk stomp"
     else
-        reloadBtn.Text = "NO RELOAD: OFF"
-        reloadBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+        S.Range = 200
+        S.ProtectRange = 40
+        S.Smooth = 0.35
+        reloadBtn.Text = "SAFE MODE: OFF"
+        reloadBtn.BackgroundColor3 = Color3.fromRGB(200, 40, 40)
+        status.Text = "Safe Mode OFF - aggressive, high ban risk"
     end
 end)
 closeBtn.MouseButton1Click:Connect(function()
@@ -475,7 +480,11 @@ UserInputService.InputEnded:Connect(function(input)
 end)
 task.spawn(function()
     while isCurrent() do
-        task.wait(0.05)
+        if S.SafeMode then
+            task.wait(0.35 + math.random() * 0.15)
+        else
+            task.wait(0.12)
+        end
         if S.AutoKill then
             local target = getTarget()
             if target then
@@ -527,4 +536,4 @@ task.spawn(function()
         end
     end
 end)
-print("HOOD AUTO KILL v1.2 LOADED - set targets / protect first")
+print("HOOD AUTO KILL v1.3 SAFE LOADED - Safe Mode ON, set targets / protect first")
