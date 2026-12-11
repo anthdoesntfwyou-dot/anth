@@ -1,4 +1,4 @@
--- SPIRAL AUTO v1.0 | Spiral Difficulty Chart Obby | Mobile Delta | Keyless
+-- SPIRAL AUTO v1.2 | Spiral Difficulty Chart Obby | Mobile Delta | Keyless
 -- Auto Stages one-by-one (no skipping) + Auto Rebirth. Fixes the old bug: skipping checkpoints too fast = stage never registers = stuck loop.
 -- This script only teleports to the NEXT checkpoint, waits for your stage to go up, and retries that same stage if it does not register. It never jumps ahead.
 -- Guessed internals, labelled as guesses: checkpoint parts / stage leaderstats / rebirth pad or button names are searched for, not confirmed. If it cannot find them, status will say so - send me a screenshot of the stage UI.
@@ -19,11 +19,19 @@ S.SafeMode = true
 S.Delay = 1.0
 S.MaxStage = 260
 S.StuckTime = 0
+S.RebirthTries = 0
+S.ResetTries = 0
 local oldGui = player.PlayerGui:FindFirstChild("SpiralAuto")
 if oldGui then
     oldGui:Destroy()
 end
 local function getStageValue()
+    for i, attr in ipairs({"Stage", "Stages", "Level", "Checkpoint"}) do
+        local v = player:GetAttribute(attr)
+        if type(v) == "number" then
+            return v
+        end
+    end
     local stats = player:FindFirstChild("leaderstats")
     if stats then
         for i, v in ipairs(stats:GetChildren()) do
@@ -76,18 +84,25 @@ local function findCheckpoints()
                 isCp = true
             end
             if num and num >= 1 and num <= 300 then
-                local parentName = ""
-                if obj.Parent then
-                    parentName = string.lower(obj.Parent.Name)
-                end
-                if string.find(parentName, "stage", 1, true) or string.find(parentName, "checkpoint", 1, true) then
-                    isCp = true
+                local anc = obj.Parent
+                local depth = 0
+                while anc and depth < 3 do
+                    local parentName = string.lower(anc.Name)
+                    if string.find(parentName, "stage", 1, true) or string.find(parentName, "checkpoint", 1, true) then
+                        isCp = true
+                    end
+                    anc = anc.Parent
+                    depth = depth + 1
                 end
             end
             if isCp then
                 local stageNum = tonumber(string.match(obj.Name, "%d+"))
                 if stageNum and stageNum >= 1 and stageNum <= 300 then
-                    table.insert(list, {part = obj, num = stageNum})
+                    local score = 0
+                    if string.find(n, "checkpoint", 1, true) then score = score + 2 end
+                    if tonumber(obj.Name) then score = score + 2 end
+                    if obj.CanCollide then score = score + 1 end
+                    table.insert(list, {part = obj, num = stageNum, score = score})
                 end
             end
         end
@@ -99,10 +114,16 @@ local function findCheckpoints()
     local seen = {}
     for i, item in ipairs(list) do
         if not seen[item.num] then
-            seen[item.num] = true
+            seen[item.num] = item
             table.insert(dedup, item)
+        elseif (item.score or 0) > (seen[item.num].score or 0) then
+            for j, old in ipairs(dedup) do
+                if old.num == item.num then dedup[j] = item end
+            end
+            seen[item.num] = item
         end
     end
+    table.sort(dedup, function(a, b) return a.num < b.num end)
     return dedup
 end
 local function teleportTo(part, offsetY)
@@ -172,9 +193,10 @@ gui.ResetOnSpawn = false
 gui.Parent = player.PlayerGui
 local frame = Instance.new("Frame")
 frame.Name = "Main"
-frame.Size = UDim2.new(0.8, 0, 0, 250)
-frame.Position = UDim2.new(0.1, 0, 0.1, 0)
-frame.BackgroundColor3 = Color3.fromRGB(16, 16, 20)
+frame.Size = UDim2.new(0.58, 0, 0, 168)
+frame.Position = UDim2.new(0.21, 0, 0.12, 0)
+frame.BackgroundColor3 = Color3.fromRGB(18, 18, 18)
+frame.BackgroundTransparency = 0.1
 frame.BorderSizePixel = 0
 frame.Parent = gui
 local corner = Instance.new("UICorner")
@@ -183,22 +205,22 @@ corner.Parent = frame
 local stroke = Instance.new("UIStroke")
 stroke.Color = Color3.fromRGB(120, 80, 255)
 stroke.Thickness = 1
-stroke.Transparency = 0.5
+stroke.Transparency = 1
 stroke.Parent = frame
 local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -36, 0, 28)
 title.Position = UDim2.new(0, 10, 0, 4)
 title.BackgroundTransparency = 1
-title.Text = "SPIRAL AUTO v1.0"
+title.Text = "spiral"
 title.TextColor3 = Color3.fromRGB(255, 255, 255)
-title.TextSize = 15
+title.TextSize = 13
 title.Font = Enum.Font.GothamBold
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.Parent = frame
 local closeBtn = Instance.new("TextButton")
 closeBtn.Size = UDim2.new(0, 24, 0, 24)
 closeBtn.Position = UDim2.new(1, -28, 0, 4)
-closeBtn.BackgroundColor3 = Color3.fromRGB(120, 80, 255)
+closeBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
 closeBtn.Text = "X"
 closeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 closeBtn.TextSize = 13
@@ -209,7 +231,7 @@ closeCorner.CornerRadius = UDim.new(0, 6)
 closeCorner.Parent = closeBtn
 local function makeBtn(text, x, y, w, color)
     local b = Instance.new("TextButton")
-    b.Size = UDim2.new(w, -4, 0, 36)
+    b.Size = UDim2.new(w, -4, 0, 28)
     b.Position = UDim2.new(x, 4, 0, y)
     b.BackgroundColor3 = color
     b.Text = text
@@ -222,15 +244,15 @@ local function makeBtn(text, x, y, w, color)
     c.Parent = b
     return b
 end
-local stagesBtn = makeBtn("AUTO STAGES: OFF", 0, 40, 1, Color3.fromRGB(50, 50, 58))
-local rebirthBtn = makeBtn("AUTO REBIRTH: ON", 0, 82, 0.5, Color3.fromRGB(40, 150, 60))
-local safeBtn = makeBtn("SAFE: ON (1s)", 0.5, 82, 0.5, Color3.fromRGB(40, 150, 60))
-local scanBtn = makeBtn("SCAN CHECKPOINTS", 0, 124, 1, Color3.fromRGB(50, 50, 58))
+local stagesBtn = makeBtn("AUTO STAGES: OFF", 0, 32, 1, Color3.fromRGB(50, 50, 58))
+local rebirthBtn = makeBtn("REBIRTH: ON", 0, 64, 0.5, Color3.fromRGB(40, 150, 60))
+local safeBtn = makeBtn("SAFE: ON", 0.5, 64, 0.5, Color3.fromRGB(40, 150, 60))
+local scanBtn = makeBtn("SCAN", 0, 96, 1, Color3.fromRGB(50, 50, 58))
 local status = Instance.new("TextLabel")
-status.Size = UDim2.new(1, -16, 0, 70)
-status.Position = UDim2.new(0, 8, 0, 166)
+status.Size = UDim2.new(1, -16, 0, 36)
+status.Position = UDim2.new(0, 8, 0, 128)
 status.BackgroundTransparency = 1
-status.Text = "Tap SCAN first, then AUTO STAGES. Goes one stage at a time, no skipping."
+status.Text = "SCAN first, then AUTO STAGES"
 status.TextColor3 = Color3.fromRGB(180, 180, 190)
 status.TextSize = 11
 status.Font = Enum.Font.Gotham
@@ -238,10 +260,10 @@ status.TextWrapped = true
 status.Parent = frame
 local logo = Instance.new("TextButton")
 logo.Name = "Logo"
-logo.Size = UDim2.new(0, 48, 0, 48)
+logo.Size = UDim2.new(0, 40, 0, 40)
 logo.Position = UDim2.new(0, 10, 0.5, -24)
-logo.BackgroundColor3 = Color3.fromRGB(120, 80, 255)
-logo.Text = "SPIRAL"
+logo.BackgroundColor3 = Color3.fromRGB(18, 18, 18)
+logo.Text = "S"
 logo.TextColor3 = Color3.fromRGB(255, 255, 255)
 logo.TextSize = 10
 logo.Font = Enum.Font.GothamBold
@@ -265,10 +287,10 @@ end)
 rebirthBtn.MouseButton1Click:Connect(function()
     S.AutoRebirth = not S.AutoRebirth
     if S.AutoRebirth then
-        rebirthBtn.Text = "AUTO REBIRTH: ON"
+        rebirthBtn.Text = "REBIRTH: ON"
         rebirthBtn.BackgroundColor3 = Color3.fromRGB(40, 150, 60)
     else
-        rebirthBtn.Text = "AUTO REBIRTH: OFF"
+        rebirthBtn.Text = "REBIRTH: OFF"
         rebirthBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 58)
     end
 end)
@@ -276,7 +298,7 @@ safeBtn.MouseButton1Click:Connect(function()
     S.SafeMode = not S.SafeMode
     if S.SafeMode then
         S.Delay = 1.0
-        safeBtn.Text = "SAFE: ON (1s)"
+        safeBtn.Text = "SAFE: ON"
         safeBtn.BackgroundColor3 = Color3.fromRGB(40, 150, 60)
     else
         S.Delay = 0.45
@@ -289,8 +311,10 @@ scanBtn.MouseButton1Click:Connect(function()
     local cps = findCheckpoints()
     local stage = getStageValue()
     local reb = getRebirthValue()
-    status.Text = "Found " .. #cps .. " checkpoints. Your stage: " .. tostring(stage) .. " Rebirths: " .. tostring(reb)
-    print("SPIRAL SCAN checkpoints:", #cps, "stage:", stage, "rebirths:", reb)
+    local range = "none"
+    if #cps > 0 then range = cps[1].num .. "-" .. cps[#cps].num end
+    status.Text = "Found " .. #cps .. " checkpoints (" .. range .. "). Stage: " .. tostring(stage) .. " Rebirths: " .. tostring(reb) .. ". Screenshot this if stage is nil or count is under 200."
+    print("SPIRAL SCAN checkpoints:", #cps, "range:", range, "stage:", stage, "rebirths:", reb)
 end)
 closeBtn.MouseButton1Click:Connect(function()
     frame.Visible = false
@@ -351,7 +375,13 @@ task.spawn(function()
                 task.wait(2)
             else
                 if stage >= S.MaxStage then
-                    if S.AutoRebirth then
+                    if S.AutoRebirth and S.RebirthTries >= 3 then
+                        status.Text = "Rebirth did not register after 3 tries - stopped so it does not spam. Screenshot the rebirth button/pad."
+                        S.AutoStages = false
+                        stagesBtn.Text = "AUTO STAGES: OFF"
+                        task.wait(2)
+                    elseif S.AutoRebirth then
+                        S.RebirthTries = S.RebirthTries + 1
                         local rebBefore = getRebirthValue()
                         tryRebirth(status)
                         task.wait(2)
@@ -397,6 +427,12 @@ task.spawn(function()
                                 hum.Health = 0
                             end
                             retryCount = 0
+                            S.ResetTries = S.ResetTries + 1
+                            if S.ResetTries >= 2 then
+                                status.Text = "Still stuck after 2 resets - stopped. Screenshot this + your stage UI."
+                                S.AutoStages = false
+                                stagesBtn.Text = "AUTO STAGES: OFF"
+                            end
                             task.wait(3)
                         else
                             status.Text = "Stage " .. stage .. " -> " .. nextNum .. " (try " .. (retryCount + 1) .. ")"
@@ -405,6 +441,8 @@ task.spawn(function()
                             local newStage = getStageValue()
                             if newStage and newStage > stage then
                                 retryCount = 0
+                                S.ResetTries = 0
+                                S.RebirthTries = 0
                                 lastStage = newStage
                             else
                                 teleportTo(target.part, 1)
@@ -417,4 +455,4 @@ task.spawn(function()
         end
     end
 end)
-print("SPIRAL AUTO v1.0 LOADED - tap SCAN CHECKPOINTS first")
+print("SPIRAL AUTO v1.2 LOADED - tap SCAN CHECKPOINTS first")
