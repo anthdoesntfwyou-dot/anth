@@ -1,4 +1,4 @@
--- ANTH GIFTSPLOSION v3.1 - auto quest, clean UI. Daily gift cap is server-side.
+-- ANTH GIFTSPLOSION v3.2 - auto quest, clean UI. Daily gift cap is server-side.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
@@ -145,7 +145,7 @@ local sub = Instance.new("TextLabel")
 sub.Size = UDim2.new(1, -52, 0, 14)
 sub.Position = UDim2.new(0, 14, 0, 31)
 sub.BackgroundTransparency = 1
-sub.Text = "ANTH  ·  v3.1  ·  Dec 17–31"
+sub.Text = "ANTH  ·  v3.2  ·  Dec 17–31"
 sub.TextColor3 = Color3.fromRGB(150, 150, 158)
 sub.Font = Enum.Font.Gotham
 sub.TextSize = 10
@@ -338,6 +338,30 @@ local function clickGui(words)
     return false
 end
 section(questPage, "Main")
+
+local lastCraft = 0
+local pickerDoneAt = 0
+local function clickPickerTile()
+    local vp2 = workspace.CurrentCamera.ViewportSize
+    for _, v in ipairs(LP.PlayerGui:GetDescendants()) do
+        if (v:IsA("TextButton") or v:IsA("ImageButton")) and isShown(v) and not v:IsDescendantOf(gui) then
+            local label = v:IsA("TextButton") and v.Text or ""
+            if label ~= "<" and label ~= ">" and v.AbsoluteSize.X > 40 and v.AbsoluteSize.Y > 40 and v.AbsolutePosition.Y > vp2.Y * 0.18 and v.AbsolutePosition.Y < vp2.Y * 0.75 then
+                local pos = v.AbsolutePosition + v.AbsoluteSize / 2
+                pcall(function()
+                    local vim = game:GetService("VirtualInputManager")
+                    vim:SendMouseButtonEvent(pos.X, pos.Y, 0, true, game, 0)
+                    task.wait(0.08)
+                    vim:SendMouseButtonEvent(pos.X, pos.Y, 0, false, game, 0)
+                end)
+                pcall(function() firesignal(v.MouseButton1Click) end)
+                pcall(function() firesignal(v.Activated) end)
+                return true
+            end
+        end
+    end
+    return false
+end
 toggle(questPage, "Auto Quest — pick, wrap, ship", "AutoQuest", function(on)
     if not on then return end
     task.wait(0.6)
@@ -346,22 +370,36 @@ toggle(questPage, "Auto Quest — pick, wrap, ship", "AutoQuest", function(on)
     task.spawn(function()
         while alive() and S.AutoQuest do
             local q = questText()
-            if clickGui({"done"}) then
-                setStatus("Picker: clicked Done.")
-                task.wait(1.2)
+            if string.find(q, "wrapping paper", 1, true) or string.find(q, "unlock more wrapping", 1, true) then
+                setStatus("Picker open: picking paper, then Done.")
+                clickPickerTile()
+                task.wait(0.8)
+                clickGui({"done"})
+                pickerDoneAt = tick()
+                task.wait(2)
+            elseif tick() - pickerDoneAt < 20 then
+                setStatus("Wrapped. Shipping only, no re-wrap.")
+                local v = findPrompt({"chute", "ship", "send", "claim", "gift stack"})
+                if v then holdPrompt(v) end
+                clickGui({"ship", "send", "claim", "confirm"})
+                task.wait(2)
             elseif clickGui({"start wrapping"}) then
                 setStatus("Clicked Start Wrapping.")
-                task.wait(1.5)
+                task.wait(2)
             elseif string.find(q, "collect supplies", 1, true) then
                 setStatus("Taking materials at the Supply Bin…")
                 local v = findPrompt({"materials", "supply", "take"})
                 if v then holdPrompt(v) else task.wait(2) end
             elseif string.find(q, "crafting", 1, true) or string.find(q, "wrap gift", 1, true) then
-                setStatus("Going to the crafting area…")
-                local v = findPrompt({"craft", "wrap", "gift"})
-                if v then holdPrompt(v) end
-                task.wait(1)
-                clickGui({"confirm", "done", "next", "ship", "send"})
+                if tick() - lastCraft > 20 then
+                    lastCraft = tick()
+                    setStatus("Going to the crafting area once…")
+                    local v = findPrompt({"craft", "wrap", "gift"})
+                    if v then holdPrompt(v) end
+                else
+                    setStatus("Waiting for picker, not re-triggering craft.")
+                end
+                task.wait(2)
             elseif string.find(q, "ship", 1, true) or string.find(q, "send", 1, true) then
                 setStatus("Shipping your gift…")
                 local v = findPrompt({"chute", "ship", "send"})
@@ -651,4 +689,4 @@ LP.CharacterAdded:Connect(function()
     upBtn.Visible, dnBtn.Visible = S.Fly, S.Fly
 end)
 setStatus("Ready — turn on Auto Quest.")
-print("[ANTH GIFT] v3.1 loaded")
+print("[ANTH GIFT] v3.2 loaded")
