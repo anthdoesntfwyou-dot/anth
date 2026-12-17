@@ -1,4 +1,4 @@
--- ANTH GIFTSPLOSION v1.0 - helper, material ESP/collect, fly/speed. Daily gift cap is server-side.
+-- ANTH GIFTSPLOSION v1.1 - helper, material ESP/collect, fly/speed. Daily gift cap is server-side.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
@@ -42,7 +42,7 @@ local function hrp()
     end
     return nil
 end
-local keywords = {"gift", "wrap", "ribbon", "paper", "topper", "decor", "material", "supply", "supplies", "chute", "shipping", "present", "box"}
+local keywords = {"gift", "wrap", "ribbon", "topper", "decor", "material", "chute", "shipping"}
 local function isMaterial(obj)
     local n = string.lower(obj.Name)
     for _, k in ipairs(keywords) do
@@ -52,16 +52,23 @@ local function isMaterial(obj)
     end
     return false
 end
-local function scanMaterials()
+local scanCache = {}
+local scanTime = 0
+local function scanMaterials(force)
+    if not force and tick() - scanTime < 4 and #scanCache > 0 then
+        return scanCache
+    end
     local out = {}
     for _, v in ipairs(workspace:GetDescendants()) do
-        if v:IsA("BasePart") and isMaterial(v) then
+        if v:IsA("BasePart") and v.Size.Magnitude < 60 and isMaterial(v) then
             local c = char()
             if not c or not v:IsDescendantOf(c) then
                 table.insert(out, v)
             end
         end
     end
+    scanCache = out
+    scanTime = tick()
     return out
 end
 local function nearest(list)
@@ -72,10 +79,12 @@ local function nearest(list)
     local best = nil
     local bd = 999999
     for _, v in ipairs(list) do
+        if v.Parent then
         local d = (v.Position - h.Position).Magnitude
         if d < bd then
             bd = d
             best = v
+        end
         end
     end
     return best, bd
@@ -97,8 +106,8 @@ end
 -- UI
 local cam = workspace.CurrentCamera
 local vp = cam.ViewportSize
-local W = math.min(360, vp.X - 20)
-local H = math.min(410, vp.Y - 20)
+local W = math.min(340, vp.X - 20)
+local H = math.min(400, vp.Y - 20)
 local gui = Instance.new("ScreenGui")
 gui.Name = "AnthGift"
 gui.ResetOnSpawn = false
@@ -130,7 +139,7 @@ local sub = Instance.new("TextLabel")
 sub.Size = UDim2.new(1, -70, 0, 16)
 sub.Position = UDim2.new(0, 14, 0, 30)
 sub.BackgroundTransparency = 1
-sub.Text = "v1.0  •  Dec 17-31  •  open Dec 21 / 26 / 31"
+sub.Text = "v1.1  •  Dec 17-31  •  open Dec 21 / 26 / 31"
 sub.TextColor3 = Color3.fromRGB(160, 160, 175)
 sub.Font = Enum.Font.Gotham
 sub.TextSize = 11
@@ -168,7 +177,7 @@ ls.Parent = logo
 local status = Instance.new("TextLabel")
 status.Size = UDim2.new(1, -20, 0, 30)
 status.Position = UDim2.new(0, 10, 1, -76)
-status.BackgroundTransparency = 1
+status.BackgroundColor3 = Color3.fromRGB(24, 24, 32)
 status.Text = "Ready. Tap SCAN first."
 status.TextColor3 = Color3.fromRGB(180, 180, 195)
 status.Font = Enum.Font.Gotham
@@ -197,7 +206,7 @@ local function makePage(name)
     f.Visible = false
     f.Parent = content
     local grid = Instance.new("UIGridLayout")
-    grid.CellSize = UDim2.new(0, math.floor((W - 28) / 2), 0, 58)
+    grid.CellSize = UDim2.new(0, math.floor((W - 28) / 2), 0, 52)
     grid.CellPadding = UDim2.new(0, 8, 0, 8)
     grid.Parent = f
     pages[name] = f
@@ -286,7 +295,7 @@ local function touchPrompts(part)
     end
 end
 card(homePage, "SCAN Materials", green, function()
-    local list = scanMaterials()
+    local list = scanMaterials(true)
     local near, d = nearest(list)
     if near then
         setStatus("Found " .. tostring(#list) .. " gift/material parts. Nearest: " .. near.Name .. " " .. tostring(math.floor(d)) .. " studs")
@@ -297,12 +306,20 @@ end)
 card(homePage, "Go Nearest Material", pink, function()
     goTo(nearest(scanMaterials()), "nearest material")
 end)
+local visited = {}
 toggleCard(homePage, "Auto Collect", pink, "AutoCollect", function(on)
     if on then
         task.spawn(function()
             while alive() and S.AutoCollect do
-                local part = nearest(scanMaterials())
+                local fresh = {}
+                for _, v in ipairs(scanMaterials()) do
+                    if not visited[v] or tick() - visited[v] > 25 then
+                        table.insert(fresh, v)
+                    end
+                end
+                local part = nearest(fresh)
                 if part and hrp() then
+                    visited[part] = tick()
                     goTo(part, "collecting")
                     task.wait(0.4)
                     touchPrompts(part)
@@ -535,33 +552,44 @@ RunService.RenderStepped:Connect(function()
         h.AssemblyLinearVelocity = vel
     end
 end)
+local espMade = {}
 task.spawn(function()
     while alive() do
         if S.ESP then
             for _, v in ipairs(scanMaterials()) do
-                if not v:FindFirstChild("AnthGiftESP") then
+                if v.Parent and not v:FindFirstChild("AnthGiftESP") then
                     local hl = Instance.new("Highlight")
                     hl.Name = "AnthGiftESP"
                     hl.FillColor = pink
                     hl.FillTransparency = 0.5
                     hl.Parent = v
+                    table.insert(espMade, hl)
                 end
             end
-        else
-            for _, v in ipairs(workspace:GetDescendants()) do
-                if v.Name == "AnthGiftESP" then
-                    v:Destroy()
+        elseif #espMade > 0 then
+            for _, hl in ipairs(espMade) do
+                if hl.Parent then
+                    hl:Destroy()
                 end
             end
+            espMade = {}
         end
         if S.AntiAFK then
-            local hu = hum()
-            if hu then
-                hu.Jump = true
-            end
+            pcall(function()
+                game:GetService("VirtualUser"):CaptureController()
+                game:GetService("VirtualUser"):ClickButton2(Vector2.new())
+            end)
         end
-        task.wait(2)
+        task.wait(3)
     end
 end)
-setStatus("ANTH GIFTSPLOSION v1.0 loaded. Tap SCAN first.")
-print("[ANTH GIFT] v1.0 loaded")
+LP.CharacterAdded:Connect(function()
+    savedCollide = {}
+    S.Noclip = false
+    if S.Fly then
+        upBtn.Visible = true
+        dnBtn.Visible = true
+    end
+end)
+setStatus("ANTH GIFTSPLOSION v1.1 loaded. Tap SCAN first.")
+print("[ANTH GIFT] v1.1 loaded")
