@@ -1,4 +1,4 @@
--- ANTH GIFTSPLOSION v3.0 - auto quest, clean UI. Daily gift cap is server-side.
+-- ANTH GIFTSPLOSION v3.1 - auto quest, clean UI. Daily gift cap is server-side.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
@@ -145,7 +145,7 @@ local sub = Instance.new("TextLabel")
 sub.Size = UDim2.new(1, -52, 0, 14)
 sub.Position = UDim2.new(0, 14, 0, 31)
 sub.BackgroundTransparency = 1
-sub.Text = "ANTH  ·  v3.0  ·  Dec 17–31"
+sub.Text = "ANTH  ·  v3.1  ·  Dec 17–31"
 sub.TextColor3 = Color3.fromRGB(150, 150, 158)
 sub.Font = Enum.Font.Gotham
 sub.TextSize = 10
@@ -301,14 +301,34 @@ local function questText()
     end
     return out
 end
+local function isShown(v)
+    local cur = v
+    while cur and cur ~= LP.PlayerGui do
+        if cur:IsA("GuiObject") and not cur.Visible then
+            return false
+        end
+        cur = cur.Parent
+    end
+    return v.AbsoluteSize.X > 4 and v.AbsolutePosition.X > -50
+end
 local function clickGui(words)
     for _, v in ipairs(LP.PlayerGui:GetDescendants()) do
-        if (v:IsA("TextButton") or v:IsA("ImageButton")) and v.Visible and not v:IsDescendantOf(gui) then
+        if (v:IsA("TextButton") or v:IsA("ImageButton")) and isShown(v) and not v:IsDescendantOf(gui) then
             local label = v:IsA("TextButton") and v.Text or ""
             local t = string.lower(v.Name .. " " .. label)
             for _, w in ipairs(words) do
                 if string.find(t, w, 1, true) then
+                    local pos = v.AbsolutePosition + v.AbsoluteSize / 2
+                    pcall(function()
+                        local vim = game:GetService("VirtualInputManager")
+                        vim:SendMouseButtonEvent(pos.X, pos.Y, 0, true, game, 0)
+                        task.wait(0.08)
+                        vim:SendMouseButtonEvent(pos.X, pos.Y, 0, false, game, 0)
+                    end)
+                    pcall(function() firesignal(v.MouseButton1Down) end)
+                    pcall(function() firesignal(v.MouseButton1Up) end)
                     pcall(function() firesignal(v.MouseButton1Click) end)
+                    pcall(function() firesignal(v.Activated) end)
                     setStatus("Clicked " .. v.Name .. ".")
                     return true
                 end
@@ -320,10 +340,19 @@ end
 section(questPage, "Main")
 toggle(questPage, "Auto Quest — pick, wrap, ship", "AutoQuest", function(on)
     if not on then return end
+    task.wait(0.6)
+    main.Visible = false
+    logo.Visible = true
     task.spawn(function()
         while alive() and S.AutoQuest do
             local q = questText()
-            if string.find(q, "collect supplies", 1, true) then
+            if clickGui({"done"}) then
+                setStatus("Picker: clicked Done.")
+                task.wait(1.2)
+            elseif clickGui({"start wrapping"}) then
+                setStatus("Clicked Start Wrapping.")
+                task.wait(1.5)
+            elseif string.find(q, "collect supplies", 1, true) then
                 setStatus("Taking materials at the Supply Bin…")
                 local v = findPrompt({"materials", "supply", "take"})
                 if v then holdPrompt(v) else task.wait(2) end
@@ -622,4 +651,4 @@ LP.CharacterAdded:Connect(function()
     upBtn.Visible, dnBtn.Visible = S.Fly, S.Fly
 end)
 setStatus("Ready — turn on Auto Quest.")
-print("[ANTH GIFT] v3.0 loaded")
+print("[ANTH GIFT] v3.1 loaded")
