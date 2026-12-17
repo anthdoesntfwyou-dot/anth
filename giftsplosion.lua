@@ -1,4 +1,4 @@
--- ANTH GIFTSPLOSION v2.0 - helper, material ESP/collect, fly/speed. Daily gift cap is server-side.
+-- ANTH GIFTSPLOSION v2.1 - helper, material ESP/collect, fly/speed. Daily gift cap is server-side.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
@@ -144,7 +144,7 @@ local sub = Instance.new("TextLabel")
 sub.Size = UDim2.new(1, -70, 0, 16)
 sub.Position = UDim2.new(0, 14, 0, 30)
 sub.BackgroundTransparency = 1
-sub.Text = "v2.0  •  Dec 17-31  •  open Dec 21 / 26 / 31"
+sub.Text = "v2.1  •  Dec 17-31  •  open Dec 21 / 26 / 31"
 sub.TextColor3 = Color3.fromRGB(160, 160, 175)
 sub.Font = Enum.Font.Gotham
 sub.TextSize = 11
@@ -352,7 +352,7 @@ card(homePage, "Go Gift Stack", orange, function()
 end)
 toggleCard(homePage, "Anti-AFK", green, "AntiAFK")
 
--- EXTRA FEATURES v2.0
+-- EXTRA FEATURES v2.1
 local TweenService = game:GetService("TweenService")
 card(homePage, "Walk To Nearest", green, function()
     local part = nearest(scanMaterials())
@@ -385,16 +385,25 @@ end)
 toggleCard(homePage, "Auto Prompt", orange, "AutoPrompt", function(on)
     if on then
         task.spawn(function()
+            local promptCache = {}
+            local promptTime = 0
             while alive() and S.AutoPrompt do
-                local h = hrp()
-                if h then
+                if tick() - promptTime > 5 then
+                    promptCache = {}
                     for _, v in ipairs(workspace:GetDescendants()) do
                         if v:IsA("ProximityPrompt") and v.Parent and v.Parent:IsA("BasePart") then
-                            if (v.Parent.Position - h.Position).Magnitude < 14 then
-                                pcall(function()
-                                    fireproximityprompt(v)
-                                end)
-                            end
+                            table.insert(promptCache, v)
+                        end
+                    end
+                    promptTime = tick()
+                end
+                local h = hrp()
+                if h then
+                    for _, v in ipairs(promptCache) do
+                        if v.Parent and (v.Parent.Position - h.Position).Magnitude < 14 then
+                            pcall(function()
+                                fireproximityprompt(v)
+                            end)
                         end
                     end
                 end
@@ -469,10 +478,6 @@ dnBtn.InputBegan:Connect(function()
 end)
 dnBtn.InputEnded:Connect(function()
     S.FlyDown = false
-S.PlayerESP = false
-S.InfJump = false
-S.AutoPrompt = false
-S.FlySpeed = 60
 end)
 local savedCollide = {}
 local function setNoclip(on)
@@ -610,12 +615,21 @@ for _, name in ipairs(themeOrder) do
         applyTheme(color, name)
     end)
 end
+local function safeFont(name)
+    local ok, val = pcall(function()
+        return Enum.Font[name]
+    end)
+    if ok and val then
+        return val
+    end
+    return Enum.Font.GothamBold
+end
 local fonts = {}
-fonts.Classy = Enum.Font.Merriweather
-fonts.Modern = Enum.Font.GothamBold
-fonts.Sharp = Enum.Font.Oswald
-fonts.Mono = Enum.Font.RobotoMono
-fonts.Fun = Enum.Font.FredokaOne
+fonts.Classy = safeFont("Merriweather")
+fonts.Modern = safeFont("GothamBold")
+fonts.Sharp = safeFont("Oswald")
+fonts.Mono = safeFont("RobotoMono")
+fonts.Fun = safeFont("FredokaOne")
 local fontOrder = {"Classy", "Modern", "Sharp", "Mono", "Fun"}
 for _, name in ipairs(fontOrder) do
     card(stylePage, name .. " Text", purple, function()
@@ -634,7 +648,7 @@ card(stylePage, "Crimson + Classy", themes.Crimson, function()
     for _, v in ipairs(gui:GetDescendants()) do
         if v:IsA("TextLabel") or v:IsA("TextButton") then
             pcall(function()
-                v.Font = Enum.Font.Merriweather
+                v.Font = fonts.Classy
             end)
         end
     end
@@ -790,8 +804,14 @@ task.spawn(function()
     end
 end)
 LP.CharacterAdded:Connect(function()
+    if not alive() then
+        return
+    end
     savedCollide = {}
-    S.Noclip = false
+    task.wait(0.5)
+    if S.Noclip then
+        setNoclip(true)
+    end
     if S.Fly then
         upBtn.Visible = true
         dnBtn.Visible = true
@@ -831,5 +851,5 @@ task.spawn(function()
         task.wait(2)
     end
 end)
-setStatus("ANTH GIFTSPLOSION v2.0 loaded. Tap SCAN first.")
-print("[ANTH GIFT] v2.0 loaded")
+setStatus("ANTH GIFTSPLOSION v2.1 loaded. Tap SCAN first.")
+print("[ANTH GIFT] v2.1 loaded")
