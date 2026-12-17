@@ -1,0 +1,567 @@
+-- ANTH GIFTSPLOSION v1.0 - helper, material ESP/collect, fly/speed. Daily gift cap is server-side.
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local Lighting = game:GetService("Lighting")
+local LP = Players.LocalPlayer
+local RunId = tostring(math.random(100000, 999999)) .. tostring(tick())
+getgenv().ANTH_GIFT_RUN = RunId
+local function alive()
+    return getgenv().ANTH_GIFT_RUN == RunId
+end
+for _, v in ipairs(LP.PlayerGui:GetChildren()) do
+    if v.Name == "AnthGift" then
+        v:Destroy()
+    end
+end
+local S = {}
+S.Fly = false
+S.Noclip = false
+S.ESP = false
+S.AutoCollect = false
+S.AntiAFK = false
+S.Speed = 16
+S.Jump = 50
+S.SpeedOn = false
+S.FlyUp = false
+S.FlyDown = false
+local function char()
+    return LP.Character
+end
+local function hum()
+    local c = char()
+    if c then
+        return c:FindFirstChildOfClass("Humanoid")
+    end
+    return nil
+end
+local function hrp()
+    local c = char()
+    if c then
+        return c:FindFirstChild("HumanoidRootPart")
+    end
+    return nil
+end
+local keywords = {"gift", "wrap", "ribbon", "paper", "topper", "decor", "material", "supply", "supplies", "chute", "shipping", "present", "box"}
+local function isMaterial(obj)
+    local n = string.lower(obj.Name)
+    for _, k in ipairs(keywords) do
+        if string.find(n, k, 1, true) then
+            return true
+        end
+    end
+    return false
+end
+local function scanMaterials()
+    local out = {}
+    for _, v in ipairs(workspace:GetDescendants()) do
+        if v:IsA("BasePart") and isMaterial(v) then
+            local c = char()
+            if not c or not v:IsDescendantOf(c) then
+                table.insert(out, v)
+            end
+        end
+    end
+    return out
+end
+local function nearest(list)
+    local h = hrp()
+    if not h then
+        return nil
+    end
+    local best = nil
+    local bd = 999999
+    for _, v in ipairs(list) do
+        local d = (v.Position - h.Position).Magnitude
+        if d < bd then
+            bd = d
+            best = v
+        end
+    end
+    return best, bd
+end
+local function findByWords(words)
+    local list = {}
+    for _, v in ipairs(workspace:GetDescendants()) do
+        if v:IsA("BasePart") then
+            local n = string.lower(v.Name)
+            for _, w in ipairs(words) do
+                if string.find(n, w, 1, true) then
+                    table.insert(list, v)
+                end
+            end
+        end
+    end
+    return nearest(list)
+end
+-- UI
+local cam = workspace.CurrentCamera
+local vp = cam.ViewportSize
+local W = math.min(360, vp.X - 20)
+local H = math.min(410, vp.Y - 20)
+local gui = Instance.new("ScreenGui")
+gui.Name = "AnthGift"
+gui.ResetOnSpawn = false
+gui.Parent = LP.PlayerGui
+local main = Instance.new("Frame")
+main.Size = UDim2.new(0, W, 0, H)
+main.Position = UDim2.new(0, math.floor((vp.X - W) / 2), 0, math.floor((vp.Y - H) / 2))
+main.BackgroundColor3 = Color3.fromRGB(18, 18, 24)
+main.BorderSizePixel = 0
+main.Parent = gui
+local mc = Instance.new("UICorner")
+mc.CornerRadius = UDim.new(0, 16)
+mc.Parent = main
+local stroke = Instance.new("UIStroke")
+stroke.Color = Color3.fromRGB(255, 70, 120)
+stroke.Thickness = 1.5
+stroke.Parent = main
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -70, 0, 34)
+title.Position = UDim2.new(0, 14, 0, 6)
+title.BackgroundTransparency = 1
+title.Text = "ANTH  GIFTSPLOSION"
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 16
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = main
+local sub = Instance.new("TextLabel")
+sub.Size = UDim2.new(1, -70, 0, 16)
+sub.Position = UDim2.new(0, 14, 0, 30)
+sub.BackgroundTransparency = 1
+sub.Text = "v1.0  •  Dec 17-31  •  open Dec 21 / 26 / 31"
+sub.TextColor3 = Color3.fromRGB(160, 160, 175)
+sub.Font = Enum.Font.Gotham
+sub.TextSize = 11
+sub.TextXAlignment = Enum.TextXAlignment.Left
+sub.Parent = main
+local closeBtn = Instance.new("TextButton")
+closeBtn.Size = UDim2.new(0, 34, 0, 34)
+closeBtn.Position = UDim2.new(1, -44, 0, 8)
+closeBtn.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+closeBtn.Text = "—"
+closeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.TextSize = 16
+closeBtn.Parent = main
+local cc = Instance.new("UICorner")
+cc.CornerRadius = UDim.new(0, 10)
+cc.Parent = closeBtn
+local logo = Instance.new("TextButton")
+logo.Size = UDim2.new(0, 56, 0, 56)
+logo.Position = UDim2.new(0, 12, 0, math.floor(vp.Y / 2))
+logo.BackgroundColor3 = Color3.fromRGB(18, 18, 24)
+logo.Text = "GIFT"
+logo.TextColor3 = Color3.fromRGB(255, 70, 120)
+logo.Font = Enum.Font.GothamBold
+logo.TextSize = 13
+logo.Visible = false
+logo.Parent = gui
+local lc = Instance.new("UICorner")
+lc.CornerRadius = UDim.new(0, 16)
+lc.Parent = logo
+local ls = Instance.new("UIStroke")
+ls.Color = Color3.fromRGB(255, 70, 120)
+ls.Thickness = 1.5
+ls.Parent = logo
+local status = Instance.new("TextLabel")
+status.Size = UDim2.new(1, -20, 0, 30)
+status.Position = UDim2.new(0, 10, 1, -76)
+status.BackgroundTransparency = 1
+status.Text = "Ready. Tap SCAN first."
+status.TextColor3 = Color3.fromRGB(180, 180, 195)
+status.Font = Enum.Font.Gotham
+status.TextSize = 11
+status.TextWrapped = true
+status.Parent = main
+local function setStatus(t)
+    status.Text = t
+    print("[ANTH GIFT] " .. t)
+end
+local pages = {}
+local tabBtns = {}
+local content = Instance.new("Frame")
+content.Size = UDim2.new(1, -20, 0, H - 140)
+content.Position = UDim2.new(0, 10, 0, 54)
+content.BackgroundTransparency = 1
+content.Parent = main
+local function makePage(name)
+    local f = Instance.new("ScrollingFrame")
+    f.Size = UDim2.new(1, 0, 1, 0)
+    f.BackgroundTransparency = 1
+    f.BorderSizePixel = 0
+    f.ScrollBarThickness = 3
+    f.CanvasSize = UDim2.new(0, 0, 0, 0)
+    f.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    f.Visible = false
+    f.Parent = content
+    local grid = Instance.new("UIGridLayout")
+    grid.CellSize = UDim2.new(0, math.floor((W - 28) / 2), 0, 58)
+    grid.CellPadding = UDim2.new(0, 8, 0, 8)
+    grid.Parent = f
+    pages[name] = f
+    return f
+end
+local homePage = makePage("Home")
+local movePage = makePage("Move")
+local visualPage = makePage("Visuals")
+local function card(page, label, accent, fn)
+    local b = Instance.new("TextButton")
+    b.BackgroundColor3 = Color3.fromRGB(28, 28, 38)
+    b.Text = ""
+    b.Parent = page
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, 14)
+    c.Parent = b
+    local bar = Instance.new("Frame")
+    bar.Size = UDim2.new(0, 5, 1, -16)
+    bar.Position = UDim2.new(0, 8, 0, 8)
+    bar.BackgroundColor3 = accent
+    bar.BorderSizePixel = 0
+    bar.Parent = b
+    local bc = Instance.new("UICorner")
+    bc.CornerRadius = UDim.new(0, 3)
+    bc.Parent = bar
+    local t = Instance.new("TextLabel")
+    t.Size = UDim2.new(1, -24, 1, -8)
+    t.Position = UDim2.new(0, 20, 0, 4)
+    t.BackgroundTransparency = 1
+    t.Text = label
+    t.TextColor3 = Color3.fromRGB(255, 255, 255)
+    t.Font = Enum.Font.GothamBold
+    t.TextSize = 13
+    t.TextWrapped = true
+    t.TextXAlignment = Enum.TextXAlignment.Left
+    t.Parent = b
+    b.MouseButton1Click:Connect(fn)
+    return b, t
+end
+local function toggleCard(page, label, accent, key, fn)
+    local b = nil
+    local t = nil
+    b, t = card(page, label .. ": OFF", accent, function()
+        S[key] = not S[key]
+        if S[key] then
+            t.Text = label .. ": ON"
+        else
+            t.Text = label .. ": OFF"
+        end
+        if fn then
+            fn(S[key])
+        end
+    end)
+    return b
+end
+local pink = Color3.fromRGB(255, 70, 120)
+local purple = Color3.fromRGB(165, 90, 255)
+local blue = Color3.fromRGB(70, 160, 255)
+local green = Color3.fromRGB(70, 220, 140)
+local orange = Color3.fromRGB(255, 160, 60)
+local function goTo(part, label)
+    local h = hrp()
+    if part and h then
+        h.CFrame = CFrame.new(part.Position + Vector3.new(0, 4, 0))
+        setStatus("Teleported: " .. label .. " (" .. part.Name .. ")")
+    else
+        setStatus("Not found: " .. label .. " - name may differ, tap SCAN")
+    end
+end
+local function touchPrompts(part)
+    if not part then
+        return
+    end
+    for _, v in ipairs(part:GetDescendants()) do
+        if v:IsA("ProximityPrompt") then
+            pcall(function()
+                fireproximityprompt(v)
+            end)
+        end
+    end
+    local p = part:FindFirstChildOfClass("ProximityPrompt")
+    if p then
+        pcall(function()
+            fireproximityprompt(p)
+        end)
+    end
+end
+card(homePage, "SCAN Materials", green, function()
+    local list = scanMaterials()
+    local near, d = nearest(list)
+    if near then
+        setStatus("Found " .. tostring(#list) .. " gift/material parts. Nearest: " .. near.Name .. " " .. tostring(math.floor(d)) .. " studs")
+    else
+        setStatus("Found 0 - internals guessed by name, screenshot names for me")
+    end
+end)
+card(homePage, "Go Nearest Material", pink, function()
+    goTo(nearest(scanMaterials()), "nearest material")
+end)
+toggleCard(homePage, "Auto Collect", pink, "AutoCollect", function(on)
+    if on then
+        task.spawn(function()
+            while alive() and S.AutoCollect do
+                local part = nearest(scanMaterials())
+                if part and hrp() then
+                    goTo(part, "collecting")
+                    task.wait(0.4)
+                    touchPrompts(part)
+                    task.wait(1.2)
+                else
+                    task.wait(2)
+                end
+            end
+        end)
+    end
+end)
+toggleCard(homePage, "Material ESP", purple, "ESP")
+card(homePage, "Go To HQ / Gift", blue, function()
+    goTo(findByWords({"hq", "headquarters", "mystery", "pickup"}), "HQ")
+end)
+card(homePage, "Go Shipping Chute", blue, function()
+    goTo(findByWords({"chute", "shipping", "ship", "send"}), "chute")
+end)
+card(homePage, "Go Gift Stack", orange, function()
+    goTo(findByWords({"stack", "pile", "claim", "reward"}), "gift stack")
+end)
+toggleCard(homePage, "Anti-AFK", green, "AntiAFK")
+-- MOVE
+local upBtn = Instance.new("TextButton")
+upBtn.Size = UDim2.new(0, 54, 0, 54)
+upBtn.Position = UDim2.new(1, -70, 1, -180)
+upBtn.BackgroundColor3 = Color3.fromRGB(28, 28, 38)
+upBtn.Text = "UP"
+upBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+upBtn.Font = Enum.Font.GothamBold
+upBtn.Visible = false
+upBtn.Parent = gui
+local dnBtn = Instance.new("TextButton")
+dnBtn.Size = UDim2.new(0, 54, 0, 54)
+dnBtn.Position = UDim2.new(1, -70, 1, -116)
+dnBtn.BackgroundColor3 = Color3.fromRGB(28, 28, 38)
+dnBtn.Text = "DN"
+dnBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+dnBtn.Font = Enum.Font.GothamBold
+dnBtn.Visible = false
+dnBtn.Parent = gui
+upBtn.InputBegan:Connect(function()
+    S.FlyUp = true
+end)
+upBtn.InputEnded:Connect(function()
+    S.FlyUp = false
+end)
+dnBtn.InputBegan:Connect(function()
+    S.FlyDown = true
+end)
+dnBtn.InputEnded:Connect(function()
+    S.FlyDown = false
+end)
+local savedCollide = {}
+local function setNoclip(on)
+    local c = char()
+    if not c then
+        return
+    end
+    if on then
+        savedCollide = {}
+        for _, v in ipairs(c:GetDescendants()) do
+            if v:IsA("BasePart") then
+                savedCollide[v] = v.CanCollide
+                v.CanCollide = false
+            end
+        end
+    else
+        for v, val in pairs(savedCollide) do
+            if v.Parent then
+                v.CanCollide = val
+            end
+        end
+        savedCollide = {}
+    end
+end
+toggleCard(movePage, "Fly", blue, "Fly", function(on)
+    upBtn.Visible = on
+    dnBtn.Visible = on
+    setStatus("Fly " .. tostring(on) .. " - joystick + UP/DN")
+end)
+toggleCard(movePage, "Noclip", blue, "Noclip", function(on)
+    setNoclip(on)
+end)
+card(movePage, "Speed 50", green, function()
+    S.Speed = 50
+    S.SpeedOn = true
+    setStatus("Speed 50")
+end)
+card(movePage, "Speed Normal", green, function()
+    S.Speed = 16
+    S.SpeedOn = false
+    local hu = hum()
+    if hu then
+        hu.WalkSpeed = 16
+        hu.JumpPower = 50
+    end
+end)
+card(movePage, "Jump 100", green, function()
+    S.Jump = 100
+    S.SpeedOn = true
+end)
+card(movePage, "Center UI", orange, function()
+    local v2 = workspace.CurrentCamera.ViewportSize
+    main.Position = UDim2.new(0, math.floor((v2.X - W) / 2), 0, math.floor((v2.Y - H) / 2))
+end)
+-- VISUALS
+card(visualPage, "Fullbright", orange, function()
+    Lighting.Brightness = 2
+    Lighting.ClockTime = 14
+    Lighting.FogEnd = 100000
+    setStatus("Fullbright (only you see it)")
+end)
+card(visualPage, "Day", blue, function()
+    Lighting.ClockTime = 12
+    Lighting.Brightness = 1
+end)
+card(visualPage, "Night", purple, function()
+    Lighting.ClockTime = 0
+end)
+-- Tabs
+local tabBar = Instance.new("Frame")
+tabBar.Size = UDim2.new(1, -20, 0, 38)
+tabBar.Position = UDim2.new(0, 10, 1, -46)
+tabBar.BackgroundColor3 = Color3.fromRGB(24, 24, 32)
+tabBar.BorderSizePixel = 0
+tabBar.Parent = main
+local tbc = Instance.new("UICorner")
+tbc.CornerRadius = UDim.new(0, 14)
+tbc.Parent = tabBar
+local tabNames = {"Home", "Move", "Visuals"}
+local tabAccents = {pink, blue, purple}
+local function showPage(name)
+    for n, p in pairs(pages) do
+        p.Visible = n == name
+    end
+    for i, b in ipairs(tabBtns) do
+        if tabNames[i] == name then
+            b.TextColor3 = tabAccents[i]
+        else
+            b.TextColor3 = Color3.fromRGB(170, 170, 185)
+        end
+    end
+end
+for i, name in ipairs(tabNames) do
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.new(1 / 3, 0, 1, 0)
+    b.Position = UDim2.new((i - 1) / 3, 0, 0, 0)
+    b.BackgroundTransparency = 1
+    b.Text = name
+    b.TextColor3 = Color3.fromRGB(170, 170, 185)
+    b.Font = Enum.Font.GothamBold
+    b.TextSize = 12
+    b.Parent = tabBar
+    tabBtns[i] = b
+    b.MouseButton1Click:Connect(function()
+        showPage(name)
+    end)
+end
+showPage("Home")
+local function makeDraggable(frame, handle)
+    local dragging = false
+    local startPos = nil
+    local framePos = nil
+    local moved = 0
+    handle.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = true
+            moved = 0
+            startPos = input.Position
+            framePos = frame.AbsolutePosition
+        end
+    end)
+    UIS.InputChanged:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseMovement) then
+            local delta = input.Position - startPos
+            moved = math.max(moved, math.abs(delta.X) + math.abs(delta.Y))
+            local v2 = workspace.CurrentCamera.ViewportSize
+            local nx = math.clamp(framePos.X + delta.X, 0, v2.X - frame.AbsoluteSize.X)
+            local ny = math.clamp(framePos.Y + delta.Y, 0, v2.Y - frame.AbsoluteSize.Y)
+            frame.Position = UDim2.new(0, nx, 0, ny)
+        end
+    end)
+    UIS.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = false
+        end
+    end)
+    return function()
+        return moved
+    end
+end
+makeDraggable(main, title)
+local logoMoved = makeDraggable(logo, logo)
+closeBtn.MouseButton1Click:Connect(function()
+    main.Visible = false
+    logo.Visible = true
+end)
+logo.MouseButton1Click:Connect(function()
+    if logoMoved() < 8 then
+        main.Visible = true
+        logo.Visible = false
+    end
+end)
+RunService.RenderStepped:Connect(function()
+    if not alive() then
+        return
+    end
+    local hu = hum()
+    local h = hrp()
+    if hu and S.SpeedOn then
+        hu.WalkSpeed = S.Speed
+        hu.JumpPower = S.Jump
+    end
+    if S.Noclip and char() then
+        for _, v in ipairs(char():GetDescendants()) do
+            if v:IsA("BasePart") then
+                v.CanCollide = false
+            end
+        end
+    end
+    if S.Fly and h and hu then
+        local vel = hu.MoveDirection * 60
+        if S.FlyUp or UIS:IsKeyDown(Enum.KeyCode.Space) then
+            vel = vel + Vector3.new(0, 40, 0)
+        end
+        if S.FlyDown then
+            vel = vel + Vector3.new(0, -40, 0)
+        end
+        h.AssemblyLinearVelocity = vel
+    end
+end)
+task.spawn(function()
+    while alive() do
+        if S.ESP then
+            for _, v in ipairs(scanMaterials()) do
+                if not v:FindFirstChild("AnthGiftESP") then
+                    local hl = Instance.new("Highlight")
+                    hl.Name = "AnthGiftESP"
+                    hl.FillColor = pink
+                    hl.FillTransparency = 0.5
+                    hl.Parent = v
+                end
+            end
+        else
+            for _, v in ipairs(workspace:GetDescendants()) do
+                if v.Name == "AnthGiftESP" then
+                    v:Destroy()
+                end
+            end
+        end
+        if S.AntiAFK then
+            local hu = hum()
+            if hu then
+                hu.Jump = true
+            end
+        end
+        task.wait(2)
+    end
+end)
+setStatus("ANTH GIFTSPLOSION v1.0 loaded. Tap SCAN first.")
+print("[ANTH GIFT] v1.0 loaded")
