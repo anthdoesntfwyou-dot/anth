@@ -1,4 +1,4 @@
--- ANTH GIFTSPLOSION v3.2 - auto quest, clean UI. Daily gift cap is server-side.
+-- ANTH GIFTSPLOSION v4.0 - auto quest, clean UI. Daily gift cap is server-side.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
@@ -15,7 +15,7 @@ for _, v in ipairs(LP.PlayerGui:GetChildren()) do
         v:Destroy()
     end
 end
-local S = {AutoQuest=false, AutoCollect=false, ESP=false, PlayerESP=false, Fly=false, Noclip=false, InfJump=false, AntiAFK=false, AutoPrompt=false, SpeedOn=false, Speed=16, Jump=50, FlySpeed=60, FlyUp=false, FlyDown=false}
+local S = {AutoQuest=false, AutoCollect=false, ESP=false, PlayerESP=false, Fly=false, Noclip=false, InfJump=false, AntiAFK=false, AutoPrompt=false, PromptESP=false, FPSBoost=false, StageLog=true, SpeedOn=false, Speed=16, Jump=50, FlySpeed=60, FlyUp=false, FlyDown=false}
 local accent = Color3.fromRGB(220, 20, 60)
 local function char()
     return LP.Character
@@ -145,7 +145,7 @@ local sub = Instance.new("TextLabel")
 sub.Size = UDim2.new(1, -52, 0, 14)
 sub.Position = UDim2.new(0, 14, 0, 31)
 sub.BackgroundTransparency = 1
-sub.Text = "ANTH  ·  v3.2  ·  Dec 17–31"
+sub.Text = "ANTH  ·  v4.0  ·  Auto Quest ready"
 sub.TextColor3 = Color3.fromRGB(150, 150, 158)
 sub.Font = Enum.Font.Gotham
 sub.TextSize = 10
@@ -192,6 +192,7 @@ local function setStatus(t)
     print("[ANTH GIFT] " .. t)
 end
 local pages, tabBtns = {}, {}
+local toggleLabels = {}
 local tabNames = {"Quest", "Move", "Look", "Style"}
 local content = Instance.new("Frame")
 content.Size = UDim2.new(1, -20, 0, H - 126)
@@ -268,6 +269,7 @@ local function toggle(page, label, key, fn)
             fn(S[key])
         end
     end)
+    table.insert(toggleLabels, r)
     return b
 end
 local function goTo(part, label)
@@ -394,6 +396,8 @@ toggle(questPage, "Auto Quest — pick, wrap, ship", "AutoQuest", function(on)
                 if tick() - lastCraft > 20 then
                     lastCraft = tick()
                     setStatus("Going to the crafting area once…")
+                    local tool = LP.Backpack:FindFirstChild("CraftSupplies")
+                    if tool and hum() then hum():EquipTool(tool) end
                     local v = findPrompt({"craft", "wrap", "gift"})
                     if v then holdPrompt(v) end
                 else
@@ -426,6 +430,21 @@ end)
 row(questPage, "Go to shipping chute", "›", function()
     local v = findPrompt({"chute", "ship", "send"})
     if v then goTo(v.Parent, "shipping chute") else setStatus("Chute prompt not found.") end
+end)
+row(questPage, "Diagnose quest (log stage)", "›", function()
+    local q = questText()
+    local stage = "unknown"
+    if string.find(q, "collect supplies", 1, true) then stage = "collect supplies"
+    elseif string.find(q, "wrapping paper", 1, true) then stage = "wrapping picker"
+    elseif string.find(q, "crafting", 1, true) then stage = "crafting"
+    elseif string.find(q, "ship", 1, true) then stage = "shipping" end
+    setStatus("Stage: " .. stage .. " · prompts " .. #allPrompts() .. " · materials " .. #scanMaterials(true))
+end)
+row(questPage, "Claim gift / confirm", "›", function()
+    if not clickGui({"claim", "confirm", "collect gift", "open"}) then
+        local v = findPrompt({"claim", "gift stack", "stack", "pile"})
+        if v then task.spawn(function() holdPrompt(v) end) else setStatus("No claim button/prompt found.") end
+    end
 end)
 section(questPage, "Collect")
 row(questPage, "Scan materials", "›", function()
@@ -531,10 +550,31 @@ row(movePage, "Go to nearest player", "›", function()
     end
     if best then h.CFrame = best.Character.HumanoidRootPart.CFrame * CFrame.new(0, 0, 4) end
 end)
+row(movePage, "Walk to Supply Bin", "›", function()
+    local v = findPrompt({"materials", "supply"})
+    if v and hum() then hum():MoveTo(v.Parent.Position) end
+end)
+row(movePage, "Rejoin server", "›", function()
+    game:GetService("TeleportService"):Teleport(game.PlaceId, LP)
+end)
 row(movePage, "Reset character", "›", function() local hu = hum() if hu then hu.Health = 0 end end)
 section(lookPage, "ESP")
 toggle(lookPage, "Material ESP", "ESP")
 toggle(lookPage, "Player ESP", "PlayerESP")
+toggle(lookPage, "Prompt ESP (all prompts)", "PromptESP")
+toggle(lookPage, "FPS boost (strip textures)", "FPSBoost", function(on)
+    if on then
+        for _, v in ipairs(workspace:GetDescendants()) do
+            if v:IsA("Texture") or v:IsA("Decal") then
+                v.Transparency = 1
+            elseif v:IsA("ParticleEmitter") or v:IsA("Trail") then
+                v.Enabled = false
+            end
+        end
+        Lighting.GlobalShadows = false
+        setStatus("FPS boost on. Rejoin to undo.")
+    end
+end)
 section(lookPage, "Camera & light")
 row(lookPage, "FOV 90 / 120 / normal", "›", function()
     local cam = workspace.CurrentCamera
@@ -551,6 +591,9 @@ for _, theme in ipairs(themes) do
     row(stylePage, theme[1], "●", function()
         accent = theme[2]
         accentBar.BackgroundColor3, logo.TextColor3, logoStroke.Color = accent, accent, accent
+        for _, r in ipairs(toggleLabels) do
+            if r.Text == "ON" then r.TextColor3 = accent end
+        end
         setStatus("Colour: " .. theme[1] .. ".")
     end)
 end
@@ -635,6 +678,10 @@ RunService.RenderStepped:Connect(function()
     if S.Noclip and char() then
         for _, v in ipairs(char():GetDescendants()) do if v:IsA("BasePart") then v.CanCollide = false end end
     end
+    if h and h.Position.Y < -60 then
+        h.CFrame = CFrame.new(0, 80, 0)
+        setStatus("Anti-void: rescued.")
+    end
     if S.Fly and h and hu then
         local vel = hu.MoveDirection * S.FlySpeed
         if S.FlyUp or UIS:IsKeyDown(Enum.KeyCode.Space) then vel = vel + Vector3.new(0, 40, 0) end
@@ -654,6 +701,22 @@ task.spawn(function()
                     local hl = Instance.new("Highlight")
                     hl.Name, hl.FillColor, hl.FillTransparency, hl.Parent = "AnthGiftESP", accent, 0.5, v
                     table.insert(espMade, hl)
+                    local bb = Instance.new("BillboardGui")
+                    bb.Name = "AnthGiftESPLabel"
+                    bb.Size = UDim2.new(0, 110, 0, 22)
+                    bb.StudsOffset = Vector3.new(0, 3, 0)
+                    bb.AlwaysOnTop = true
+                    bb.Parent = v
+                    local bl = Instance.new("TextLabel")
+                    bl.Size = UDim2.new(1, 0, 1, 0)
+                    bl.BackgroundTransparency = 1
+                    bl.Text = v.Name
+                    bl.TextColor3 = Color3.fromRGB(255, 255, 255)
+                    bl.TextStrokeTransparency = 0.4
+                    bl.Font = Enum.Font.GothamBold
+                    bl.TextSize = 10
+                    bl.Parent = bb
+                    table.insert(espMade, bb)
                 end
             end
         elseif #espMade > 0 then
@@ -672,6 +735,15 @@ task.spawn(function()
             for _, hl in ipairs(playerEspMade) do if hl.Parent then hl:Destroy() end end
             playerEspMade = {}
         end
+        if S.PromptESP then
+            for _, v in ipairs(allPrompts()) do
+                if v.Parent and not v.Parent:FindFirstChild("AnthGiftPromptESP") then
+                    local hl = Instance.new("Highlight")
+                    hl.Name, hl.FillColor, hl.FillTransparency, hl.Parent = "AnthGiftPromptESP", Color3.fromRGB(255, 190, 40), 0.6, v.Parent
+                    table.insert(espMade, hl)
+                end
+            end
+        end
         if S.AntiAFK then
             pcall(function()
                 game:GetService("VirtualUser"):CaptureController()
@@ -689,4 +761,4 @@ LP.CharacterAdded:Connect(function()
     upBtn.Visible, dnBtn.Visible = S.Fly, S.Fly
 end)
 setStatus("Ready — turn on Auto Quest.")
-print("[ANTH GIFT] v3.2 loaded")
+print("[ANTH GIFT] v4.0 loaded")
