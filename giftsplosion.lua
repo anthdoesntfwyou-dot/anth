@@ -1,4 +1,4 @@
--- ANTH GIFTSPLOSION v1.1 - helper, material ESP/collect, fly/speed. Daily gift cap is server-side.
+-- ANTH GIFTSPLOSION v1.2 - helper, material ESP/collect, fly/speed. Daily gift cap is server-side.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
@@ -55,7 +55,7 @@ end
 local scanCache = {}
 local scanTime = 0
 local function scanMaterials(force)
-    if not force and tick() - scanTime < 4 and #scanCache > 0 then
+    if not force and tick() - scanTime < 4 then
         return scanCache
     end
     local out = {}
@@ -92,11 +92,12 @@ end
 local function findByWords(words)
     local list = {}
     for _, v in ipairs(workspace:GetDescendants()) do
-        if v:IsA("BasePart") then
+        if v:IsA("BasePart") and v.Size.Magnitude < 80 then
             local n = string.lower(v.Name)
             for _, w in ipairs(words) do
                 if string.find(n, w, 1, true) then
                     table.insert(list, v)
+                    break
                 end
             end
         end
@@ -139,7 +140,7 @@ local sub = Instance.new("TextLabel")
 sub.Size = UDim2.new(1, -70, 0, 16)
 sub.Position = UDim2.new(0, 14, 0, 30)
 sub.BackgroundTransparency = 1
-sub.Text = "v1.1  •  Dec 17-31  •  open Dec 21 / 26 / 31"
+sub.Text = "v1.2  •  Dec 17-31  •  open Dec 21 / 26 / 31"
 sub.TextColor3 = Color3.fromRGB(160, 160, 175)
 sub.Font = Enum.Font.Gotham
 sub.TextSize = 11
@@ -184,6 +185,9 @@ status.Font = Enum.Font.Gotham
 status.TextSize = 11
 status.TextWrapped = true
 status.Parent = main
+local stc = Instance.new("UICorner")
+stc.CornerRadius = UDim.new(0, 10)
+stc.Parent = status
 local function setStatus(t)
     status.Text = t
     print("[ANTH GIFT] " .. t)
@@ -512,7 +516,13 @@ local function makeDraggable(frame, handle)
         return moved
     end
 end
-makeDraggable(main, title)
+local dragHandle = Instance.new("TextButton")
+dragHandle.Size = UDim2.new(1, -56, 0, 50)
+dragHandle.Position = UDim2.new(0, 0, 0, 0)
+dragHandle.BackgroundTransparency = 1
+dragHandle.Text = ""
+dragHandle.Parent = main
+makeDraggable(main, dragHandle)
 local logoMoved = makeDraggable(logo, logo)
 closeBtn.MouseButton1Click:Connect(function()
     main.Visible = false
@@ -591,5 +601,5 @@ LP.CharacterAdded:Connect(function()
         dnBtn.Visible = true
     end
 end)
-setStatus("ANTH GIFTSPLOSION v1.1 loaded. Tap SCAN first.")
-print("[ANTH GIFT] v1.1 loaded")
+setStatus("ANTH GIFTSPLOSION v1.2 loaded. Tap SCAN first.")
+print("[ANTH GIFT] v1.2 loaded")
