@@ -1,4 +1,4 @@
--- ANTH OCEAN UI v1.0 - animated water background showcase
+-- ANTH OCEAN UI v2.0 - animated water background showcase
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
@@ -96,6 +96,50 @@ for layer = 1, 3 do
     end
     table.insert(waveLayers, dots)
 end
+
+-- fish silhouettes
+local fishes = {}
+for i = 1, 5 do
+    local f = Instance.new("TextLabel")
+    f.Size = UDim2.new(0, 44, 0, 22)
+    f.Position = UDim2.new(0, math.random(0, W), 0, math.random(70, H - 90))
+    f.BackgroundTransparency = 1
+    f.Text = "><>"
+    f.TextColor3 = Color3.fromRGB(4, 36, 62)
+    f.TextTransparency = 0.45
+    f.Font = Enum.Font.GothamBold
+    f.TextSize = math.random(13, 22)
+    f.Parent = main
+    table.insert(fishes, {frame = f, speed = math.random(12, 30), y = f.Position.Y.Offset, phase = math.random() * 6.28})
+end
+-- jellyfish
+local jellies = {}
+for i = 1, 3 do
+    local j = Instance.new("TextLabel")
+    j.Size = UDim2.new(0, 34, 0, 34)
+    j.Position = UDim2.new(0, math.random(20, W - 50), 0, math.random(90, H - 120))
+    j.BackgroundTransparency = 1
+    j.Text = "🪼"
+    j.TextSize = 24
+    j.TextTransparency = 0.25
+    j.Parent = main
+    table.insert(jellies, {frame = j, x = j.Position.X.Offset, y = j.Position.Y.Offset, phase = math.random() * 6.28})
+end
+-- foam sparkles on surface
+local foam = {}
+for i = 1, 18 do
+    local d = Instance.new("Frame")
+    local size = math.random(3, 7)
+    d.Size = UDim2.new(0, size, 0, size)
+    d.Position = UDim2.new(0, math.random(4, W - 10), 0, math.random(4, 44))
+    d.BackgroundColor3 = Color3.fromRGB(235, 252, 255)
+    d.BackgroundTransparency = 0.35
+    d.BorderSizePixel = 0
+    d.Parent = main
+    corner(d, 99)
+    table.insert(foam, {frame = d, phase = math.random() * 6.28})
+end
+
 -- glass panel content
 local panel = Instance.new("Frame")
 panel.Size = UDim2.new(1, -24, 0, H - 108)
@@ -123,7 +167,7 @@ local sub = Instance.new("TextLabel")
 sub.Size = UDim2.new(1, -56, 0, 16)
 sub.Position = UDim2.new(0, 16, 0, 42)
 sub.BackgroundTransparency = 1
-sub.Text = "animated water background  ·  v1.0"
+sub.Text = "animated water background  ·  v2.0"
 sub.TextColor3 = Color3.fromRGB(185, 230, 250)
 sub.Font = Enum.Font.Gotham
 sub.TextSize = 11
@@ -274,5 +318,17 @@ RunService.RenderStepped:Connect(function()
         ray.BackgroundTransparency = 0.86 + math.sin(t * 0.8 + i * 1.4) * 0.05
     end
     grad.Rotation = 90 + math.sin(t * 0.35) * 7
+    for _, f in ipairs(fishes) do
+        local x = f.frame.Position.X.Offset + f.speed * 0.016
+        if x > W + 10 then x = -50 end
+        f.frame.Position = UDim2.new(0, x, 0, f.y + math.sin(t * 2 + f.phase) * 6)
+    end
+    for _, j in ipairs(jellies) do
+        j.frame.Position = UDim2.new(0, j.x + math.sin(t * 0.6 + j.phase) * 10, 0, j.y + math.sin(t * 0.9 + j.phase) * 14)
+        j.frame.TextTransparency = 0.2 + math.abs(math.sin(t + j.phase)) * 0.25
+    end
+    for _, d in ipairs(foam) do
+        d.frame.BackgroundTransparency = 0.25 + math.abs(math.sin(t * 1.8 + d.phase)) * 0.55
+    end
 end)
-print("[ANTH OCEAN] v1.0 loaded")
+print("[ANTH OCEAN] v2.0 loaded")
