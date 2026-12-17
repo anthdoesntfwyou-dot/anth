@@ -1,4 +1,4 @@
--- ANTH GIFTSPLOSION v4.0 - auto quest, clean UI. Daily gift cap is server-side.
+-- ANTH GIFTSPLOSION v4.1 - auto quest, clean UI. Daily gift cap is server-side.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
@@ -145,7 +145,7 @@ local sub = Instance.new("TextLabel")
 sub.Size = UDim2.new(1, -52, 0, 14)
 sub.Position = UDim2.new(0, 14, 0, 31)
 sub.BackgroundTransparency = 1
-sub.Text = "ANTH  ·  v4.0  ·  Auto Quest ready"
+sub.Text = "ANTH  ·  v4.1  ·  Auto Quest ready"
 sub.TextColor3 = Color3.fromRGB(150, 150, 158)
 sub.Font = Enum.Font.Gotham
 sub.TextSize = 10
@@ -381,7 +381,7 @@ toggle(questPage, "Auto Quest — pick, wrap, ship", "AutoQuest", function(on)
                 task.wait(2)
             elseif tick() - pickerDoneAt < 20 then
                 setStatus("Wrapped. Shipping only, no re-wrap.")
-                local v = findPrompt({"chute", "ship", "send", "claim", "gift stack"})
+                local v = findPrompt({"chute", "ship", "send", "claim", "stack", "deliver", "give", "place", "drop", "exchange", "present"})
                 if v then holdPrompt(v) end
                 clickGui({"ship", "send", "claim", "confirm"})
                 task.wait(2)
@@ -406,14 +406,28 @@ toggle(questPage, "Auto Quest — pick, wrap, ship", "AutoQuest", function(on)
                 task.wait(2)
             elseif string.find(q, "ship", 1, true) or string.find(q, "send", 1, true) then
                 setStatus("Shipping your gift…")
-                local v = findPrompt({"chute", "ship", "send"})
+                local v = findPrompt({"chute", "ship", "send", "deliver", "give", "place", "drop", "exchange", "present", "stack"})
                 if v then holdPrompt(v) end
                 clickGui({"confirm", "ship", "send", "done"})
             else
-                setStatus("Checking quest — taking materials…")
-                local v = findPrompt({"materials", "take"})
-                if v then holdPrompt(v) end
-                clickGui({"claim", "confirm", "done"})
+                local v = findPrompt({"deliver", "give", "ship", "send", "place", "drop", "chute", "claim", "stack", "exchange"})
+                if not v then
+                    local prompts = allPrompts()
+                    local parts = {}
+                    for _, pr in ipairs(prompts) do table.insert(parts, pr.Parent) end
+                    local part = nearest(parts)
+                    if part then
+                        for _, pr in ipairs(prompts) do if pr.Parent == part then v = pr break end end
+                    end
+                end
+                if v then
+                    setStatus("Quest unclear — going to prompt: " .. tostring(v.ObjectText) .. " / " .. tostring(v.ActionText))
+                    holdPrompt(v)
+                else
+                    setStatus("No prompts found at all. Tap Diagnose.")
+                    task.wait(2)
+                end
+                clickGui({"claim", "confirm", "done", "deliver", "give", "ship", "send"})
             end
             task.wait(1.4)
         end
@@ -428,7 +442,7 @@ row(questPage, "Go to crafting area", "›", function()
     if v then goTo(v.Parent, "crafting area") else setStatus("Crafting prompt not found.") end
 end)
 row(questPage, "Go to shipping chute", "›", function()
-    local v = findPrompt({"chute", "ship", "send"})
+    local v = findPrompt({"chute", "ship", "send", "deliver", "give", "place", "drop", "exchange", "present", "stack"})
     if v then goTo(v.Parent, "shipping chute") else setStatus("Chute prompt not found.") end
 end)
 row(questPage, "Diagnose quest (log stage)", "›", function()
@@ -445,6 +459,27 @@ row(questPage, "Claim gift / confirm", "›", function()
         local v = findPrompt({"claim", "gift stack", "stack", "pile"})
         if v then task.spawn(function() holdPrompt(v) end) else setStatus("No claim button/prompt found.") end
     end
+end)
+row(questPage, "Go to nearest prompt (any)", "›", function()
+    local prompts = allPrompts()
+    local parts = {}
+    for _, pr in ipairs(prompts) do table.insert(parts, pr.Parent) end
+    local part = nearest(parts)
+    if part then
+        for _, pr in ipairs(prompts) do
+            if pr.Parent == part then
+                setStatus("Nearest prompt: " .. tostring(pr.ObjectText) .. " / " .. tostring(pr.ActionText))
+                goTo(part, tostring(pr.ObjectText))
+                break
+            end
+        end
+    else
+        setStatus("No prompts in map.")
+    end
+end)
+row(questPage, "Go to gift stack / claim", "›", function()
+    local v = findPrompt({"stack", "pile", "claim", "deliver", "exchange", "give"})
+    if v then goTo(v.Parent, tostring(v.ObjectText)) else setStatus("Gift stack prompt not found.") end
 end)
 section(questPage, "Collect")
 row(questPage, "Scan materials", "›", function()
@@ -761,4 +796,4 @@ LP.CharacterAdded:Connect(function()
     upBtn.Visible, dnBtn.Visible = S.Fly, S.Fly
 end)
 setStatus("Ready — turn on Auto Quest.")
-print("[ANTH GIFT] v4.0 loaded")
+print("[ANTH GIFT] v4.1 loaded")
