@@ -1,4 +1,4 @@
--- ANTH GIFTSPLOSION v1.2 - helper, material ESP/collect, fly/speed. Daily gift cap is server-side.
+-- ANTH GIFTSPLOSION v2.0 - helper, material ESP/collect, fly/speed. Daily gift cap is server-side.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
@@ -25,6 +25,10 @@ S.Jump = 50
 S.SpeedOn = false
 S.FlyUp = false
 S.FlyDown = false
+S.PlayerESP = false
+S.InfJump = false
+S.AutoPrompt = false
+S.FlySpeed = 60
 local function char()
     return LP.Character
 end
@@ -107,8 +111,8 @@ end
 -- UI
 local cam = workspace.CurrentCamera
 local vp = cam.ViewportSize
-local W = math.min(340, vp.X - 20)
-local H = math.min(400, vp.Y - 20)
+local W = math.min(320, vp.X - 16)
+local H = math.min(380, vp.Y - 16)
 local gui = Instance.new("ScreenGui")
 gui.Name = "AnthGift"
 gui.ResetOnSpawn = false
@@ -120,10 +124,10 @@ main.BackgroundColor3 = Color3.fromRGB(18, 18, 24)
 main.BorderSizePixel = 0
 main.Parent = gui
 local mc = Instance.new("UICorner")
-mc.CornerRadius = UDim.new(0, 16)
+mc.CornerRadius = UDim.new(0, 4)
 mc.Parent = main
 local stroke = Instance.new("UIStroke")
-stroke.Color = Color3.fromRGB(255, 70, 120)
+stroke.Color = Color3.fromRGB(220, 20, 60)
 stroke.Thickness = 1.5
 stroke.Parent = main
 local title = Instance.new("TextLabel")
@@ -133,14 +137,14 @@ title.BackgroundTransparency = 1
 title.Text = "ANTH  GIFTSPLOSION"
 title.TextColor3 = Color3.fromRGB(255, 255, 255)
 title.Font = Enum.Font.GothamBold
-title.TextSize = 16
+title.TextSize = 15
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.Parent = main
 local sub = Instance.new("TextLabel")
 sub.Size = UDim2.new(1, -70, 0, 16)
 sub.Position = UDim2.new(0, 14, 0, 30)
 sub.BackgroundTransparency = 1
-sub.Text = "v1.2  •  Dec 17-31  •  open Dec 21 / 26 / 31"
+sub.Text = "v2.0  •  Dec 17-31  •  open Dec 21 / 26 / 31"
 sub.TextColor3 = Color3.fromRGB(160, 160, 175)
 sub.Font = Enum.Font.Gotham
 sub.TextSize = 11
@@ -156,23 +160,23 @@ closeBtn.Font = Enum.Font.GothamBold
 closeBtn.TextSize = 16
 closeBtn.Parent = main
 local cc = Instance.new("UICorner")
-cc.CornerRadius = UDim.new(0, 10)
+cc.CornerRadius = UDim.new(0, 3)
 cc.Parent = closeBtn
 local logo = Instance.new("TextButton")
 logo.Size = UDim2.new(0, 56, 0, 56)
 logo.Position = UDim2.new(0, 12, 0, math.floor(vp.Y / 2))
 logo.BackgroundColor3 = Color3.fromRGB(18, 18, 24)
 logo.Text = "GIFT"
-logo.TextColor3 = Color3.fromRGB(255, 70, 120)
+logo.TextColor3 = Color3.fromRGB(220, 20, 60)
 logo.Font = Enum.Font.GothamBold
 logo.TextSize = 13
 logo.Visible = false
 logo.Parent = gui
 local lc = Instance.new("UICorner")
-lc.CornerRadius = UDim.new(0, 16)
+lc.CornerRadius = UDim.new(0, 4)
 lc.Parent = logo
 local ls = Instance.new("UIStroke")
-ls.Color = Color3.fromRGB(255, 70, 120)
+ls.Color = Color3.fromRGB(220, 20, 60)
 ls.Thickness = 1.5
 ls.Parent = logo
 local status = Instance.new("TextLabel")
@@ -186,7 +190,7 @@ status.TextSize = 11
 status.TextWrapped = true
 status.Parent = main
 local stc = Instance.new("UICorner")
-stc.CornerRadius = UDim.new(0, 10)
+stc.CornerRadius = UDim.new(0, 3)
 stc.Parent = status
 local function setStatus(t)
     status.Text = t
@@ -219,13 +223,14 @@ end
 local homePage = makePage("Home")
 local movePage = makePage("Move")
 local visualPage = makePage("Visuals")
+local stylePage = makePage("Style")
 local function card(page, label, accent, fn)
     local b = Instance.new("TextButton")
     b.BackgroundColor3 = Color3.fromRGB(28, 28, 38)
     b.Text = ""
     b.Parent = page
     local c = Instance.new("UICorner")
-    c.CornerRadius = UDim.new(0, 14)
+    c.CornerRadius = UDim.new(0, 4)
     c.Parent = b
     local bar = Instance.new("Frame")
     bar.Size = UDim2.new(0, 5, 1, -16)
@@ -234,7 +239,7 @@ local function card(page, label, accent, fn)
     bar.BorderSizePixel = 0
     bar.Parent = b
     local bc = Instance.new("UICorner")
-    bc.CornerRadius = UDim.new(0, 3)
+    bc.CornerRadius = UDim.new(0, 1)
     bc.Parent = bar
     local t = Instance.new("TextLabel")
     t.Size = UDim2.new(1, -24, 1, -8)
@@ -243,7 +248,7 @@ local function card(page, label, accent, fn)
     t.Text = label
     t.TextColor3 = Color3.fromRGB(255, 255, 255)
     t.Font = Enum.Font.GothamBold
-    t.TextSize = 13
+    t.TextSize = 12
     t.TextWrapped = true
     t.TextXAlignment = Enum.TextXAlignment.Left
     t.Parent = b
@@ -346,6 +351,94 @@ card(homePage, "Go Gift Stack", orange, function()
     goTo(findByWords({"stack", "pile", "claim", "reward"}), "gift stack")
 end)
 toggleCard(homePage, "Anti-AFK", green, "AntiAFK")
+
+-- EXTRA FEATURES v2.0
+local TweenService = game:GetService("TweenService")
+card(homePage, "Walk To Nearest", green, function()
+    local part = nearest(scanMaterials())
+    local hu = hum()
+    if part and hu then
+        hu:MoveTo(part.Position)
+        setStatus("Walking to " .. part.Name)
+    else
+        setStatus("No material found - SCAN first")
+    end
+end)
+card(homePage, "Tween To Nearest", purple, function()
+    local part = nearest(scanMaterials())
+    local h = hrp()
+    if part and h then
+        local tw = TweenService:Create(h, TweenInfo.new(1.2, Enum.EasingStyle.Linear), {CFrame = CFrame.new(part.Position + Vector3.new(0, 4, 0))})
+        tw:Play()
+        setStatus("Tweening to " .. part.Name)
+    end
+end)
+card(homePage, "Go Nearest Prompt", orange, function()
+    local list = {}
+    for _, v in ipairs(workspace:GetDescendants()) do
+        if v:IsA("ProximityPrompt") and v.Parent and v.Parent:IsA("BasePart") then
+            table.insert(list, v.Parent)
+        end
+    end
+    goTo(nearest(list), "nearest prompt")
+end)
+toggleCard(homePage, "Auto Prompt", orange, "AutoPrompt", function(on)
+    if on then
+        task.spawn(function()
+            while alive() and S.AutoPrompt do
+                local h = hrp()
+                if h then
+                    for _, v in ipairs(workspace:GetDescendants()) do
+                        if v:IsA("ProximityPrompt") and v.Parent and v.Parent:IsA("BasePart") then
+                            if (v.Parent.Position - h.Position).Magnitude < 14 then
+                                pcall(function()
+                                    fireproximityprompt(v)
+                                end)
+                            end
+                        end
+                    end
+                end
+                task.wait(1)
+            end
+        end)
+    end
+end)
+card(homePage, "Count Prompts", blue, function()
+    local n = 0
+    for _, v in ipairs(workspace:GetDescendants()) do
+        if v:IsA("ProximityPrompt") then
+            n = n + 1
+        end
+    end
+    setStatus(tostring(n) .. " prompts in map, " .. tostring(#scanMaterials(true)) .. " material parts")
+end)
+card(homePage, "Go Nearest Player", blue, function()
+    local h = hrp()
+    local best = nil
+    local bd = 999999
+    for _, pl in ipairs(Players:GetPlayers()) do
+        if pl ~= LP and pl.Character and pl.Character:FindFirstChild("HumanoidRootPart") and h then
+            local d = (pl.Character.HumanoidRootPart.Position - h.Position).Magnitude
+            if d < bd then
+                bd = d
+                best = pl
+            end
+        end
+    end
+    if best and h then
+        h.CFrame = best.Character.HumanoidRootPart.CFrame * CFrame.new(0, 0, 4)
+        setStatus("Teleported to " .. best.DisplayName)
+    else
+        setStatus("No other player found")
+    end
+end)
+card(homePage, "Reset Character", pink, function()
+    local hu = hum()
+    if hu then
+        hu.Health = 0
+    end
+end)
+
 -- MOVE
 local upBtn = Instance.new("TextButton")
 upBtn.Size = UDim2.new(0, 54, 0, 54)
@@ -376,6 +469,10 @@ dnBtn.InputBegan:Connect(function()
 end)
 dnBtn.InputEnded:Connect(function()
     S.FlyDown = false
+S.PlayerESP = false
+S.InfJump = false
+S.AutoPrompt = false
+S.FlySpeed = 60
 end)
 local savedCollide = {}
 local function setNoclip(on)
@@ -430,6 +527,33 @@ card(movePage, "Center UI", orange, function()
     local v2 = workspace.CurrentCamera.ViewportSize
     main.Position = UDim2.new(0, math.floor((v2.X - W) / 2), 0, math.floor((v2.Y - H) / 2))
 end)
+
+toggleCard(movePage, "Infinite Jump", purple, "InfJump")
+card(movePage, "Speed 32", green, function()
+    S.Speed = 32
+    S.SpeedOn = true
+    setStatus("Speed 32")
+end)
+card(movePage, "Speed 80", pink, function()
+    S.Speed = 80
+    S.SpeedOn = true
+    setStatus("Speed 80 - flag risk")
+end)
+card(movePage, "Fly Speed 30", blue, function()
+    S.FlySpeed = 30
+    setStatus("Fly speed 30")
+end)
+card(movePage, "Fly Speed 100", blue, function()
+    S.FlySpeed = 100
+    setStatus("Fly speed 100")
+end)
+card(movePage, "Sit / Stand", orange, function()
+    local hu = hum()
+    if hu then
+        hu.Sit = not hu.Sit
+    end
+end)
+
 -- VISUALS
 card(visualPage, "Fullbright", orange, function()
     Lighting.Brightness = 2
@@ -444,6 +568,78 @@ end)
 card(visualPage, "Night", purple, function()
     Lighting.ClockTime = 0
 end)
+
+toggleCard(visualPage, "Player ESP", pink, "PlayerESP")
+card(visualPage, "FOV 90", blue, function()
+    workspace.CurrentCamera.FieldOfView = 90
+end)
+card(visualPage, "FOV 120", blue, function()
+    workspace.CurrentCamera.FieldOfView = 120
+end)
+card(visualPage, "FOV Normal", green, function()
+    workspace.CurrentCamera.FieldOfView = 70
+end)
+card(visualPage, "Sunset", orange, function()
+    Lighting.ClockTime = 17.5
+    Lighting.Brightness = 1.5
+end)
+-- STYLE: themes + fonts apply to whole UI
+local themes = {}
+themes.Crimson = Color3.fromRGB(220, 20, 60)
+themes.Pink = Color3.fromRGB(255, 70, 160)
+themes.Purple = Color3.fromRGB(165, 90, 255)
+themes.Blue = Color3.fromRGB(50, 150, 255)
+themes.Green = Color3.fromRGB(40, 220, 140)
+themes.Gold = Color3.fromRGB(255, 190, 40)
+local function applyTheme(color, name)
+    for _, v in ipairs(gui:GetDescendants()) do
+        if v:IsA("UIStroke") then
+            v.Color = color
+        end
+        if v:IsA("Frame") and v.Size.X.Offset == 5 then
+            v.BackgroundColor3 = color
+        end
+    end
+    logo.TextColor3 = color
+    setStatus("Theme: " .. name)
+end
+local themeOrder = {"Crimson", "Pink", "Purple", "Blue", "Green", "Gold"}
+for _, name in ipairs(themeOrder) do
+    local color = themes[name]
+    card(stylePage, name, color, function()
+        applyTheme(color, name)
+    end)
+end
+local fonts = {}
+fonts.Classy = Enum.Font.Merriweather
+fonts.Modern = Enum.Font.GothamBold
+fonts.Sharp = Enum.Font.Oswald
+fonts.Mono = Enum.Font.RobotoMono
+fonts.Fun = Enum.Font.FredokaOne
+local fontOrder = {"Classy", "Modern", "Sharp", "Mono", "Fun"}
+for _, name in ipairs(fontOrder) do
+    card(stylePage, name .. " Text", purple, function()
+        for _, v in ipairs(gui:GetDescendants()) do
+            if v:IsA("TextLabel") or v:IsA("TextButton") then
+                pcall(function()
+                    v.Font = fonts[name]
+                end)
+            end
+        end
+        setStatus("Text style: " .. name)
+    end)
+end
+card(stylePage, "Crimson + Classy", themes.Crimson, function()
+    applyTheme(themes.Crimson, "Crimson")
+    for _, v in ipairs(gui:GetDescendants()) do
+        if v:IsA("TextLabel") or v:IsA("TextButton") then
+            pcall(function()
+                v.Font = Enum.Font.Merriweather
+            end)
+        end
+    end
+end)
+
 -- Tabs
 local tabBar = Instance.new("Frame")
 tabBar.Size = UDim2.new(1, -20, 0, 38)
@@ -452,10 +648,10 @@ tabBar.BackgroundColor3 = Color3.fromRGB(24, 24, 32)
 tabBar.BorderSizePixel = 0
 tabBar.Parent = main
 local tbc = Instance.new("UICorner")
-tbc.CornerRadius = UDim.new(0, 14)
+tbc.CornerRadius = UDim.new(0, 4)
 tbc.Parent = tabBar
-local tabNames = {"Home", "Move", "Visuals"}
-local tabAccents = {pink, blue, purple}
+local tabNames = {"Home", "Move", "Visuals", "Style"}
+local tabAccents = {pink, blue, purple, orange}
 local function showPage(name)
     for n, p in pairs(pages) do
         p.Visible = n == name
@@ -470,8 +666,8 @@ local function showPage(name)
 end
 for i, name in ipairs(tabNames) do
     local b = Instance.new("TextButton")
-    b.Size = UDim2.new(1 / 3, 0, 1, 0)
-    b.Position = UDim2.new((i - 1) / 3, 0, 0, 0)
+    b.Size = UDim2.new(1 / 4, 0, 1, 0)
+    b.Position = UDim2.new((i - 1) / 4, 0, 0, 0)
     b.BackgroundTransparency = 1
     b.Text = name
     b.TextColor3 = Color3.fromRGB(170, 170, 185)
@@ -552,7 +748,7 @@ RunService.RenderStepped:Connect(function()
         end
     end
     if S.Fly and h and hu then
-        local vel = hu.MoveDirection * 60
+        local vel = hu.MoveDirection * S.FlySpeed
         if S.FlyUp or UIS:IsKeyDown(Enum.KeyCode.Space) then
             vel = vel + Vector3.new(0, 40, 0)
         end
@@ -601,5 +797,39 @@ LP.CharacterAdded:Connect(function()
         dnBtn.Visible = true
     end
 end)
-setStatus("ANTH GIFTSPLOSION v1.2 loaded. Tap SCAN first.")
-print("[ANTH GIFT] v1.2 loaded")
+
+UIS.JumpRequest:Connect(function()
+    if alive() and S.InfJump then
+        local hu = hum()
+        if hu then
+            hu:ChangeState(Enum.HumanoidStateType.Jumping)
+        end
+    end
+end)
+local playerEspMade = {}
+task.spawn(function()
+    while alive() do
+        if S.PlayerESP then
+            for _, pl in ipairs(Players:GetPlayers()) do
+                if pl ~= LP and pl.Character and not pl.Character:FindFirstChild("AnthGiftPlayerESP") then
+                    local hl = Instance.new("Highlight")
+                    hl.Name = "AnthGiftPlayerESP"
+                    hl.FillColor = Color3.fromRGB(220, 20, 60)
+                    hl.FillTransparency = 0.6
+                    hl.Parent = pl.Character
+                    table.insert(playerEspMade, hl)
+                end
+            end
+        elseif #playerEspMade > 0 then
+            for _, hl in ipairs(playerEspMade) do
+                if hl.Parent then
+                    hl:Destroy()
+                end
+            end
+            playerEspMade = {}
+        end
+        task.wait(2)
+    end
+end)
+setStatus("ANTH GIFTSPLOSION v2.0 loaded. Tap SCAN first.")
+print("[ANTH GIFT] v2.0 loaded")
