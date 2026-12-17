@@ -1,4 +1,4 @@
--- ANTH GIFTSPLOSION v2.1 - helper, material ESP/collect, fly/speed. Daily gift cap is server-side.
+-- ANTH GIFTSPLOSION v2.2 - helper, material ESP/collect, fly/speed. Daily gift cap is server-side.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
@@ -29,6 +29,7 @@ S.PlayerESP = false
 S.InfJump = false
 S.AutoPrompt = false
 S.FlySpeed = 60
+S.AutoQuest = false
 local function char()
     return LP.Character
 end
@@ -46,7 +47,7 @@ local function hrp()
     end
     return nil
 end
-local keywords = {"gift", "wrap", "ribbon", "topper", "decor", "material", "chute", "shipping"}
+local keywords = {"gift", "wrap", "ribbon", "topper", "decor", "material", "chute", "shipping", "supply", "craft", "bin", "bow"}
 local function isMaterial(obj)
     local n = string.lower(obj.Name)
     for _, k in ipairs(keywords) do
@@ -111,8 +112,8 @@ end
 -- UI
 local cam = workspace.CurrentCamera
 local vp = cam.ViewportSize
-local W = math.min(320, vp.X - 16)
-local H = math.min(380, vp.Y - 16)
+local W = math.min(262, vp.X - 16)
+local H = math.min(322, vp.Y - 16)
 local gui = Instance.new("ScreenGui")
 gui.Name = "AnthGift"
 gui.ResetOnSpawn = false
@@ -120,7 +121,7 @@ gui.Parent = LP.PlayerGui
 local main = Instance.new("Frame")
 main.Size = UDim2.new(0, W, 0, H)
 main.Position = UDim2.new(0, math.floor((vp.X - W) / 2), 0, math.floor((vp.Y - H) / 2))
-main.BackgroundColor3 = Color3.fromRGB(18, 18, 24)
+main.BackgroundColor3 = Color3.fromRGB(24, 24, 24)
 main.BorderSizePixel = 0
 main.Parent = gui
 local mc = Instance.new("UICorner")
@@ -144,7 +145,7 @@ local sub = Instance.new("TextLabel")
 sub.Size = UDim2.new(1, -70, 0, 16)
 sub.Position = UDim2.new(0, 14, 0, 30)
 sub.BackgroundTransparency = 1
-sub.Text = "v2.1  •  Dec 17-31  •  open Dec 21 / 26 / 31"
+sub.Text = "v2.2  •  Dec 17-31  •  open Dec 21 / 26 / 31"
 sub.TextColor3 = Color3.fromRGB(160, 160, 175)
 sub.Font = Enum.Font.Gotham
 sub.TextSize = 11
@@ -163,7 +164,7 @@ local cc = Instance.new("UICorner")
 cc.CornerRadius = UDim.new(0, 3)
 cc.Parent = closeBtn
 local logo = Instance.new("TextButton")
-logo.Size = UDim2.new(0, 56, 0, 56)
+logo.Size = UDim2.new(0, 46, 0, 46)
 logo.Position = UDim2.new(0, 12, 0, math.floor(vp.Y / 2))
 logo.BackgroundColor3 = Color3.fromRGB(18, 18, 24)
 logo.Text = "GIFT"
@@ -214,7 +215,7 @@ local function makePage(name)
     f.Visible = false
     f.Parent = content
     local grid = Instance.new("UIGridLayout")
-    grid.CellSize = UDim2.new(0, math.floor((W - 28) / 2), 0, 52)
+    grid.CellSize = UDim2.new(0, math.floor((W - 28) / 2), 0, 42)
     grid.CellPadding = UDim2.new(0, 8, 0, 8)
     grid.Parent = f
     pages[name] = f
@@ -226,7 +227,7 @@ local visualPage = makePage("Visuals")
 local stylePage = makePage("Style")
 local function card(page, label, accent, fn)
     local b = Instance.new("TextButton")
-    b.BackgroundColor3 = Color3.fromRGB(28, 28, 38)
+    b.BackgroundColor3 = Color3.fromRGB(38, 38, 38)
     b.Text = ""
     b.Parent = page
     local c = Instance.new("UICorner")
@@ -352,7 +353,160 @@ card(homePage, "Go Gift Stack", orange, function()
 end)
 toggleCard(homePage, "Anti-AFK", green, "AntiAFK")
 
--- EXTRA FEATURES v2.1
+
+-- AUTO QUEST from Anth screenshots: Supply Bin Materials Take, Collect Supplies, Wrap Gift crafting area
+local function allPrompts()
+    local out = {}
+    for _, v in ipairs(workspace:GetDescendants()) do
+        if v:IsA("ProximityPrompt") and v.Parent and v.Parent:IsA("BasePart") then
+            table.insert(out, v)
+        end
+    end
+    return out
+end
+local function promptText(v)
+    return string.lower(tostring(v.ObjectText) .. " " .. tostring(v.ActionText) .. " " .. v.Name .. " " .. v.Parent.Name)
+end
+local function findPrompt(words)
+    local list = {}
+    for _, v in ipairs(allPrompts()) do
+        local t = promptText(v)
+        for _, w in ipairs(words) do
+            if string.find(t, w, 1, true) then
+                table.insert(list, v.Parent)
+                break
+            end
+        end
+    end
+    local part = nearest(list)
+    if part then
+        for _, v in ipairs(allPrompts()) do
+            if v.Parent == part then
+                return v
+            end
+        end
+    end
+    return nil
+end
+local function holdPrompt(v)
+    if not v or not v.Parent then
+        return false
+    end
+    local h = hrp()
+    if h then
+        h.CFrame = CFrame.new(v.Parent.Position + Vector3.new(0, 3, 4))
+    end
+    task.wait(0.4)
+    pcall(function()
+        v:InputHoldBegin()
+    end)
+    task.wait(math.max(v.HoldDuration, 0.3) + 0.4)
+    pcall(function()
+        v:InputHoldEnd()
+    end)
+    pcall(function()
+        fireproximityprompt(v)
+    end)
+    task.wait(0.6)
+    return true
+end
+local function questText()
+    local out = ""
+    for _, v in ipairs(LP.PlayerGui:GetDescendants()) do
+        if v:IsA("TextLabel") and v.Visible and not v:IsDescendantOf(gui) then
+            out = out .. " " .. string.lower(v.Text)
+        end
+    end
+    return out
+end
+local function clickGui(words)
+    for _, v in ipairs(LP.PlayerGui:GetDescendants()) do
+        if (v:IsA("TextButton") or v:IsA("ImageButton")) and v.Visible and not v:IsDescendantOf(gui) then
+            local label = ""
+            if v:IsA("TextButton") then
+                label = v.Text
+            end
+            local t = string.lower(v.Name .. " " .. label)
+            for _, w in ipairs(words) do
+                if string.find(t, w, 1, true) then
+                    pcall(function()
+                        firesignal(v.MouseButton1Click)
+                    end)
+                    pcall(function()
+                        v:Activate()
+                    end)
+                    setStatus("Clicked: " .. v.Name)
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
+toggleCard(homePage, "AUTO QUEST", pink, "AutoQuest", function(on)
+    if on then
+        task.spawn(function()
+            while alive() and S.AutoQuest do
+                local q = questText()
+                if string.find(q, "collect supplies", 1, true) or string.find(q, "ribbon", 1, true) then
+                    setStatus("Quest: taking materials at Supply Bin")
+                    local v = findPrompt({"materials", "supply", "take"})
+                    if v then
+                        holdPrompt(v)
+                    else
+                        setStatus("No Materials Take prompt found")
+                        task.wait(2)
+                    end
+                elseif string.find(q, "crafting", 1, true) or string.find(q, "wrap gift", 1, true) then
+                    setStatus("Quest: go crafting / wrap")
+                    local v = findPrompt({"craft", "wrap", "gift"})
+                    if v then
+                        holdPrompt(v)
+                    end
+                    task.wait(1)
+                    clickGui({"confirm", "done", "wrap", "next", "ship", "send"})
+                elseif string.find(q, "ship", 1, true) or string.find(q, "send", 1, true) then
+                    setStatus("Quest: shipping gift")
+                    local v = findPrompt({"chute", "ship", "send"})
+                    if v then
+                        holdPrompt(v)
+                    end
+                    clickGui({"confirm", "ship", "send", "done"})
+                else
+                    setStatus("Quest: taking materials / checking")
+                    local v = findPrompt({"materials", "take"})
+                    if v then
+                        holdPrompt(v)
+                    end
+                    clickGui({"claim", "confirm", "done"})
+                end
+                task.wait(1.5)
+            end
+        end)
+    end
+end)
+card(homePage, "Take Materials Now", green, function()
+    local v = findPrompt({"materials", "supply", "take"})
+    if v then
+        setStatus("Taking materials...")
+        task.spawn(function()
+            holdPrompt(v)
+            setStatus("Took materials (check Collect Supplies list)")
+        end)
+    else
+        setStatus("No Materials Take prompt - go near Supply Bin")
+    end
+end)
+card(homePage, "Go Crafting Area", blue, function()
+    local v = findPrompt({"craft", "wrap"})
+    if v then
+        goTo(v.Parent, "crafting")
+    else
+        goTo(findByWords({"craft", "wrap", "table"}), "crafting")
+    end
+end)
+
+-- EXTRA FEATURES v2.2
 local TweenService = game:GetService("TweenService")
 card(homePage, "Walk To Nearest", green, function()
     local part = nearest(scanMaterials())
@@ -851,5 +1005,5 @@ task.spawn(function()
         task.wait(2)
     end
 end)
-setStatus("ANTH GIFTSPLOSION v2.1 loaded. Tap SCAN first.")
-print("[ANTH GIFT] v2.1 loaded")
+setStatus("ANTH GIFTSPLOSION v2.2 loaded. Tap SCAN first.")
+print("[ANTH GIFT] v2.2 loaded")
